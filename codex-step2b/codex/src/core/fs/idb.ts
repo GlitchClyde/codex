@@ -3,7 +3,7 @@ const DB_NAME = 'codex';
 const DB_VERSION = 1;
 export type StoreName = 'files' | 'thumbs';
 
-function open(): Promise<IDBDatabase> {
+function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
@@ -15,6 +15,10 @@ function open(): Promise<IDBDatabase> {
     req.onerror = () => reject(req.error);
   });
 }
+
+let dbPromise: Promise<IDBDatabase> | undefined;
+/** One shared connection; reopening per operation is slow at 50k+ entries. */
+const open = (): Promise<IDBDatabase> => (dbPromise ??= openDb());
 
 function tx<T>(store: StoreName, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return open().then(db => new Promise<T>((resolve, reject) => {

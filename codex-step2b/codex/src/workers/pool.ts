@@ -23,6 +23,8 @@ export class WorkerPool {
     return new Promise(resolve => { this.queue.push({ req, resolve }); this.pump(); });
   }
 
+  get size(): number { return this.all.length; }
+
   terminate(): void { this.all.forEach(w => w.terminate()); }
 
   private pump(): void {

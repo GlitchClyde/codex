@@ -1,6 +1,9 @@
 import './styles/theme.css';
 import { openDirectory, openFromInput, supportsDirectoryPicker } from './core/fs/access';
 import type { ArchiveSource } from './core/types';
+import { ingest } from './core/ingest';
+import { exactGroups, similarImageGroups } from './core/groups';
+import { WorkerPool } from './workers/pool';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app missing');
@@ -32,19 +35,24 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return el as T;
 };
 
-/** Hand-off point for step 2 (worker pool) and step 3 (workbench UI). */
-function onSource(source: ArchiveSource): void {
-  console.info(`[CODEX] source ready: ${source.label} (writable: ${source.writable})`);
+/** Hand-off point for step 3 (workbench UI): runs the pipeline and logs a summary. */
+async function onSource(source: ArchiveSource): Promise<void> {
+  const pool = new WorkerPool();
+  const t0 = performance.now();
+  const records = await ingest(source, pool, p => { if (p.done % 50 === 0) console.info(`[CODEX] ${p.done}/${p.scanned} (${p.cached} cached)`); });
+  pool.terminate();
+  const clutter = records.filter(r => r.folio === 'clutter').length;
+  console.info(`[CODEX] ${records.length} files in ${((performance.now() - t0) / 1000).toFixed(1)}s; ${exactGroups(records).length} exact groups, ${similarImageGroups(records, 5).length} similar clusters, ${clutter} clutter candidates`);
 }
 
 $('open').addEventListener('click', async () => {
   if (!supportsDirectoryPicker()) return $<HTMLInputElement>('fallback').click();
-  try { onSource(await openDirectory()); }
+  try { await onSource(await openDirectory()); }
   catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; }
 });
 $<HTMLInputElement>('fallback').addEventListener('change', e => {
   const files = (e.target as HTMLInputElement).files;
-  if (files?.length) onSource(openFromInput(files));
+  if (files?.length) void onSource(openFromInput(files));
 });
 $('demo').addEventListener('click', () => console.info('[CODEX] demo mode arrives in step 4'));
 

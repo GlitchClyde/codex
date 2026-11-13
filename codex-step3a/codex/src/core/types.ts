@@ -24,6 +24,10 @@ export interface FileRecord {
   duration?: number;
   frameDHashes?: string[];
   framePHashes?: string[];
+  make?: string;
+  model?: string;
+  /** EXIF DateTimeOriginal, as written by the camera. */
+  taken?: string;
   /** Set when the file was flagged as a clutter candidate. */
   clutterReason?: string;
 }

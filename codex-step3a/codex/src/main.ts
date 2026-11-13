@@ -4,9 +4,12 @@ import type { ArchiveSource } from './core/types';
 import { ingest } from './core/ingest';
 import { exactGroups, similarImageGroups } from './core/groups';
 import { WorkerPool } from './workers/pool';
+import { store } from './core/store';
+import { mountWorkbench } from './ui/workbench';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app missing');
+const root: HTMLElement = app;
 
 app.innerHTML = `
   <main class="landing">
@@ -39,9 +42,11 @@ const $ = <T extends HTMLElement>(id: string): T => {
 async function onSource(source: ArchiveSource): Promise<void> {
   const pool = new WorkerPool();
   const t0 = performance.now();
-  const records = await ingest(source, pool, p => { if (p.done % 50 === 0) console.info(`[CODEX] ${p.done}/${p.scanned} (${p.cached} cached)`); });
+  const records = await ingest(source, pool, p => { if (p.done % 50 === 0) console.info(`[CODEX] ${p.done}/${p.scanned} (${p.cached} cached)`); }, undefined, (id, f) => store.files.set(id, f));
   pool.terminate();
   const clutter = records.filter(r => r.folio === 'clutter').length;
+  store.set({ records });
+  mountWorkbench(root);
   console.info(`[CODEX] ${records.length} files in ${((performance.now() - t0) / 1000).toFixed(1)}s; ${exactGroups(records).length} exact groups, ${similarImageGroups(records, 5).length} similar clusters, ${clutter} clutter candidates`);
 }
 

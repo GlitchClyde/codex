@@ -24,7 +24,7 @@ export function openQuarantine(): void {
   for (const r of [...staging, ...moving]) list.appendChild(el('div', moving.includes(r) ? 'arch' : '', `${moving.includes(r) ? '→ _Archive  ' : ''}${r.path}`));
   box.appendChild(list);
 
-  const writable = store.writable && !!store.root;
+  const writable = store.writable && (!!store.root || store.demo);
   const mode = el('select'); mode.append(new Option('Move to _CODEX_TRASH (soft delete, recommended)', 'trash'), ...(writable ? [new Option('Permanent purge (cannot be undone)', 'purge')] : []));
   const wantLog = el('input'); wantLog.type = 'checkbox'; wantLog.checked = true;
   const confirm = el('input'); confirm.placeholder = 'Type PURGE to confirm'; confirm.hidden = true;
@@ -51,7 +51,7 @@ export function openQuarantine(): void {
       if (mode.value === 'purge' && confirm.value !== 'PURGE') { status.textContent = 'Type PURGE to enable permanent deletion.'; return; }
       go.disabled = cancel.disabled = true;
       const items = plan();
-      const log = await executePlan(store.root!, items, n => { status.textContent = `Working… ${n.toLocaleString()} / ${items.length.toLocaleString()}`; });
+      const log = store.demo ? items.map(({ rec, action }) => ({ path: rec.path, action, size: rec.size, sha256: rec.sha256, time: new Date().toISOString(), ok: true })) : await executePlan(store.root!, items, n => { status.textContent = `Working… ${n.toLocaleString()} / ${items.length.toLocaleString()}`; });
       const done = new Set(log.filter(l => l.ok).map(l => l.path));
       const failed = log.length - done.size;
       if (wantLog.checked) { download('codex-audit.json', JSON.stringify(log, null, 2), 'application/json'); download('codex-audit.csv', auditCsv(log), 'text/csv'); }
@@ -61,5 +61,6 @@ export function openQuarantine(): void {
     };
     row.appendChild(go);
   }
+  if (store.demo) box.appendChild(el('p', 'dim', 'Demo mode: actions are simulated in memory; nothing on disk is touched.'));
   box.append(status, row);
 }

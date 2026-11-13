@@ -9,6 +9,16 @@ import { openQuarantine } from './quarantine';
 
 const FOLIOS: Array<[View, string]> = [['all', 'All Files'], ['exact', 'Exact Duplicates'], ['similar', 'Similar Clusters'], ['clutter', 'Low-Relevance Review'], ['video', 'Videos'], ['document', 'Documents']];
 
+const GLYPH: Record<View, string> = { all: '❦', exact: '⧉', similar: '≈', clutter: '☙', video: '▷', document: '❡' };
+const VIEW_INFO: Record<View, { title: string; blurb: string; empty: string }> = {
+  all: { title: 'The Collection', blurb: 'Every specimen, as catalogued.', empty: 'The shelves are bare.' },
+  exact: { title: 'Exact Duplicates', blurb: 'Byte-identical copies, bound together. The Master is crowned in brass.', empty: 'No identical twins found.' },
+  similar: { title: 'Similar Clusters', blurb: 'Visually related frames, grouped by Hamming distance.', empty: 'Nothing resembles anything else at this threshold.' },
+  clutter: { title: 'Low-Relevance Review', blurb: 'Forwards, blurs and pocket shots awaiting your verdict.', empty: 'No clutter candidates. A tidy archive.' },
+  video: { title: 'Motion Media', blurb: 'Fingerprinted by keyframe and duration.', empty: 'No films in this collection.' },
+  document: { title: 'Papers & Ephemera', blurb: 'Documents, sheets and plain text.', empty: 'No papers on file.' },
+};
+
 function hashGrid(hex?: string): HTMLElement {
   const g = el('div', 'hashgrid');
   if (!hex) return g;
@@ -21,8 +31,11 @@ function hashGrid(hex?: string): HTMLElement {
 export function mountWorkbench(root: HTMLElement): void {
   root.replaceChildren();
   const shell = el('div', 'bench');
-  const rail = el('aside', 'rail'), stage = el('main', 'stage'), ledger = el('aside', 'ledger');
-  shell.append(rail, stage, ledger); root.appendChild(shell);
+  const rail = el('aside', 'rail'), center = el('main', 'center'), head = el('header', 'head'), stage = el('div', 'stage'), ledger = el('aside', 'ledger');
+  const empty = el('div', 'empty'), hints = el('footer', 'hints');
+  for (const [k, t] of [['J K', 'navigate'], ['X', 'stage'], ['S', 'keep'], ['D', 'compare'], ['T', 'deck'], ['Z', 'undo'], ['?', 'help']] as const) { const h = el('span'); h.append(el('kbd', '', k), ` ${t}`); hints.appendChild(h); }
+  center.append(head, stage, empty, hints);
+  shell.append(rail, center, ledger); root.appendChild(shell);
 
   let cells: Cell[] = [];
   const grid = new VirtualGrid<Cell>(stage, 168, 196, 12, (c, i) => {
@@ -66,6 +79,7 @@ export function mountWorkbench(root: HTMLElement): void {
       const master = cells.find(c => c.group === cell.group && c.badge?.kind === 'master');
       if (master) { const cmp = el('button', 'btn', 'Compare (D)'); cmp.onclick = () => openLoupe(master.rec, r); row.appendChild(cmp); }
     }
+    if (cell?.group !== undefined) { const gb = el('button', 'btn', 'Stage redundant'); gb.onclick = () => stageRedundant(cell.group); row.appendChild(gb); }
     ledger.appendChild(row);
   }
 
@@ -74,14 +88,31 @@ export function mountWorkbench(root: HTMLElement): void {
     store.decide(id, store.state[which].has(id) ? null : which);
   }
 
+  /** Stages every non-master in one cluster (or all clusters in the view) and keeps the masters. Undoable. */
+  function stageRedundant(group?: number): void {
+    const pick = cells.filter(c => c.badge && (group === undefined || c.group === group));
+    const masters = pick.filter(c => c.badge?.kind === 'master').map(c => c.rec.id);
+    const redundant = new Set(pick.filter(c => c.badge?.kind !== 'master').map(c => c.rec.id));
+    const s = store.state;
+    store.commit({ staged: new Set([...s.staged, ...redundant]), kept: new Set([...[...s.kept].filter(id => !redundant.has(id)), ...masters]), archived: new Set([...s.archived].filter(id => !redundant.has(id))) });
+  }
+
   function renderRail(): void {
     const { records, view, staged } = store.state;
-    rail.replaceChildren(el('h1', '', 'CODEX'), el('p', 'dim', 'The Index'));
+    rail.replaceChildren(el('h1', '', 'CODEX'), el('p', 'eyebrow', 'The Index'));
     for (const [v, label] of FOLIOS) {
       const b = el('button', `folio${v === view ? ' active' : ''}`);
-      b.append(el('span', '', label), el('span', 'mono dim', String(buildCells(records, v).length)));
+      b.append(el('span', '', `${GLYPH[v]}  ${label}`), el('span', 'mono dim', String(buildCells(records, v).length)));
       b.onclick = () => store.set({ view: v, selected: undefined });
       rail.appendChild(b);
+    }
+    if (view === 'exact' || view === 'similar') { const bulk = el('button', 'btn', 'Stage all redundant copies'); bulk.onclick = () => stageRedundant(); rail.appendChild(bulk); }
+    if (view === 'similar') {
+      const lab = el('label', 'dim mono', `Hamming ≤ ${store.state.threshold}`), sl = el('input');
+      sl.type = 'range'; sl.min = '0'; sl.max = '12'; sl.value = String(store.state.threshold);
+      sl.oninput = () => { lab.textContent = `Hamming ≤ ${sl.value}`; };
+      sl.onchange = () => store.set({ threshold: Number(sl.value) });
+      rail.append(lab, sl);
     }
     const total = records.reduce((s, r) => s + r.size, 0), stagedBytes = records.filter(r => staged.has(r.id)).reduce((s, r) => s + r.size, 0);
     const gauge = el('div', 'gauge'), fill = el('div', 'fill');
@@ -92,11 +123,15 @@ export function mountWorkbench(root: HTMLElement): void {
     rail.append(el('div', 'actions col'), deck, vault);
   }
 
-  let lastView: View | undefined, lastRecords: FileRecord[] | undefined;
+  let lastCells: Cell[] | undefined;
   const update = (): void => {
     const { records, view } = store.state;
     cells = buildCells(records, view);
-    if (view !== lastView || records !== lastRecords) { grid.setItems(cells); lastView = view; lastRecords = records; } else grid.refresh();
+    const info = VIEW_INFO[view], left = el('div');
+    left.append(el('h2', '', info.title), el('p', 'dim', info.blurb));
+    head.replaceChildren(left, el('div', 'count mono', `${cells.length.toLocaleString()} specimens`));
+    empty.textContent = cells.length ? '' : info.empty;
+    if (cells !== lastCells) { grid.setItems(cells); lastCells = cells; } else grid.refresh();
     renderRail(); renderLedger();
   };
   store.subscribe(update); update();

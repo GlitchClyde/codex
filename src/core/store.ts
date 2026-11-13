@@ -11,15 +11,17 @@ export interface Cell {
   readonly badge?: { kind: 'master' | 'similar' | 'exact'; pct?: number };
 }
 
-interface State { records: FileRecord[]; view: View; selected?: string; staged: Set<string>; kept: Set<string>; archived: Set<string> }
+interface State { records: FileRecord[]; view: View; selected?: string; staged: Set<string>; kept: Set<string>; archived: Set<string>; threshold: number }
 type Marks = Pick<State, 'staged' | 'kept' | 'archived'>;
 
 /** Tiny observable store; every mutation replaces state and notifies subscribers. */
 class Store {
-  state: State = { records: [], view: 'all', staged: new Set(), kept: new Set(), archived: new Set() };
+  state: State = { records: [], view: 'all', staged: new Set(), kept: new Set(), archived: new Set(), threshold: 8 };
   /** Directory handle when the archive is writable (File System Access API). */
   root?: FileSystemDirectoryHandle;
   writable = false;
+  /** True for the in-memory demo: actions are simulated, no disk access. */
+  demo = false;
   private history: Marks[] = [];
   readonly files = new Map<string, File>();
   private subs = new Set<() => void>();
@@ -38,8 +40,6 @@ class Store {
 }
 export const store = new Store();
 
-let memo: { records: FileRecord[]; view: View; cells: Cell[] } | undefined;
-
 function groupCells(groups: FileRecord[][], kind: 'exact' | 'similar'): Cell[] {
   return groups.flatMap((g, gi) => {
     const master = recommendMaster(g);
@@ -51,18 +51,21 @@ function groupCells(groups: FileRecord[][], kind: 'exact' | 'similar'): Cell[] {
   });
 }
 
-/** Cells for the centre grid. Clusters are laid out contiguously, Master Copy first. */
-export function buildCells(records: FileRecord[], view: View): Cell[] {
-  if (memo && memo.records === records && memo.view === view) return memo.cells;
+const memos = new Map<View, { records: FileRecord[]; threshold: number; cells: Cell[] }>();
+
+/** Cells for the centre grid, memoized per view. Clusters are contiguous, Master Copy first. */
+export function buildCells(records: FileRecord[], view: View, threshold = store.state.threshold): Cell[] {
+  const hit = memos.get(view);
+  if (hit && hit.records === records && hit.threshold === threshold) return hit.cells;
   let cells: Cell[];
   if (view === 'exact') cells = groupCells(exactGroups(records), 'exact');
   else if (view === 'similar') {
     const byId = new Map(records.map(r => [r.id, r]));
-    cells = groupCells(similarImageGroups(records, 8).map(c => c.members.map(id => byId.get(id)!)), 'similar');
+    cells = groupCells(similarImageGroups(records, threshold).map(c => c.members.map(id => byId.get(id)!)), 'similar');
   } else {
     const pick: Record<string, (r: FileRecord) => boolean> = { all: () => true, clutter: r => r.folio === 'clutter', video: r => r.folio === 'video', document: r => r.folio === 'document' };
     cells = records.filter(pick[view]!).map(rec => ({ key: rec.id, rec }));
   }
-  memo = { records, view, cells };
+  memos.set(view, { records, threshold, cells });
   return cells;
 }

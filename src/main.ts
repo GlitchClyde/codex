@@ -5,6 +5,7 @@ import { ingest } from './core/ingest';
 import { exactGroups, similarImageGroups } from './core/groups';
 import { WorkerPool } from './workers/pool';
 import { store } from './core/store';
+import { createDemoSource } from './core/demo';
 import { mountWorkbench } from './ui/workbench';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -14,8 +15,10 @@ const root: HTMLElement = app;
 app.innerHTML = `
   <main class="landing">
     <section class="ledger-card">
+      <p class="eyebrow">Catalogue Nº 001 · Archival Triage Desk</p>
       <h1>CODEX</h1>
       <p class="sub">An archival triage desk for the digitally overwhelmed.</p>
+      <hr class="rule" />
       <div class="row">
         <button class="btn primary" id="open">Open Local Archive</button>
         <button class="btn" id="demo">Load Demo Dataset</button>
@@ -30,6 +33,8 @@ app.innerHTML = `
     <dt><kbd>S</kbd></dt><dd>Keep (safe-list)</dd>
     <dt><kbd>M</kbd></dt><dd>Move to _Archive</dd>
     <dt><kbd>Z</kbd></dt><dd>Undo</dd>
+    <dt><kbd>D</kbd></dt><dd>Compare with Master</dd>
+    <dt><kbd>T</kbd></dt><dd>Open review deck</dd>
     <dt><kbd>?</kbd></dt><dd>Toggle this sheet</dd></dl></div></div>`;
 
 const $ = <T extends HTMLElement>(id: string): T => {
@@ -63,7 +68,12 @@ $<HTMLInputElement>('fallback').addEventListener('change', e => {
   const files = (e.target as HTMLInputElement).files;
   if (files?.length) void onSource(openFromInput(files));
 });
-$('demo').addEventListener('click', () => console.info('[CODEX] demo mode arrives in step 4'));
+$('demo').addEventListener('click', async () => {
+  const b = $<HTMLButtonElement>('demo');
+  b.disabled = true; b.textContent = 'Preparing specimens…';
+  store.demo = true;
+  await onSource(await createDemoSource());
+});
 
 const hud = $('hud');
 hud.addEventListener('click', () => hud.classList.remove('open'));

@@ -40,9 +40,13 @@ const $ = <T extends HTMLElement>(id: string): T => {
 
 /** Hand-off point for step 3 (workbench UI): runs the pipeline and logs a summary. */
 async function onSource(source: ArchiveSource): Promise<void> {
+  store.writable = source.writable;
+  const bar = document.createElement('p');
+  bar.className = 'note mono'; bar.textContent = 'Scanning…';
+  document.querySelector('.ledger-card')?.appendChild(bar);
   const pool = new WorkerPool();
   const t0 = performance.now();
-  const records = await ingest(source, pool, p => { if (p.done % 50 === 0) console.info(`[CODEX] ${p.done}/${p.scanned} (${p.cached} cached)`); }, undefined, (id, f) => store.files.set(id, f));
+  const records = await ingest(source, pool, p => { if (p.done % 20 === 0) bar.textContent = `Cataloguing ${p.done.toLocaleString()} / ${p.scanned.toLocaleString()} (${p.cached.toLocaleString()} from cache)`; }, undefined, (id, f) => store.files.set(id, f));
   pool.terminate();
   const clutter = records.filter(r => r.folio === 'clutter').length;
   store.set({ records });
@@ -52,7 +56,7 @@ async function onSource(source: ArchiveSource): Promise<void> {
 
 $('open').addEventListener('click', async () => {
   if (!supportsDirectoryPicker()) return $<HTMLInputElement>('fallback').click();
-  try { await onSource(await openDirectory()); }
+  try { const src = await openDirectory(); store.root = src.handle; await onSource(src); }
   catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) throw e; }
 });
 $<HTMLInputElement>('fallback').addEventListener('change', e => {

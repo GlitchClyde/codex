@@ -3,6 +3,9 @@ import { thumbUrl } from '../core/thumb';
 import type { FileRecord } from '../core/types';
 import { el, fmtBytes } from './dom';
 import { VirtualGrid } from './components/virtualGrid';
+import { openLoupe } from './loupe';
+import { openTriage } from './triage';
+import { openQuarantine } from './quarantine';
 
 const FOLIOS: Array<[View, string]> = [['all', 'All Files'], ['exact', 'Exact Duplicates'], ['similar', 'Similar Clusters'], ['clutter', 'Low-Relevance Review'], ['video', 'Videos'], ['document', 'Documents']];
 
@@ -57,15 +60,18 @@ export function mountWorkbench(root: HTMLElement): void {
     const row = el('div', 'actions');
     const keep = el('button', 'btn', 'Keep (S)'), stage = el('button', 'btn danger', 'Stage (X)');
     keep.onclick = () => toggle('kept'); stage.onclick = () => toggle('staged');
-    row.append(keep, stage); ledger.appendChild(row);
+    row.append(keep, stage);
+    const cell = cells.find(c => c.rec.id === r.id);
+    if (cell?.group !== undefined && cell.badge?.kind !== 'master') {
+      const master = cells.find(c => c.group === cell.group && c.badge?.kind === 'master');
+      if (master) { const cmp = el('button', 'btn', 'Compare (D)'); cmp.onclick = () => openLoupe(master.rec, r); row.appendChild(cmp); }
+    }
+    ledger.appendChild(row);
   }
 
   function toggle(which: 'staged' | 'kept'): void {
     const id = store.state.selected; if (!id) return;
-    const other = which === 'staged' ? 'kept' : 'staged';
-    const a = new Set(store.state[which]), b = new Set(store.state[other]);
-    if (a.has(id)) a.delete(id); else { a.add(id); b.delete(id); }
-    store.set({ [which]: a, [other]: b });
+    store.decide(id, store.state[which].has(id) ? null : which);
   }
 
   function renderRail(): void {
@@ -80,7 +86,10 @@ export function mountWorkbench(root: HTMLElement): void {
     const total = records.reduce((s, r) => s + r.size, 0), stagedBytes = records.filter(r => staged.has(r.id)).reduce((s, r) => s + r.size, 0);
     const gauge = el('div', 'gauge'), fill = el('div', 'fill');
     fill.style.width = `${total ? (stagedBytes / total) * 100 : 0}%`; gauge.appendChild(fill);
-    rail.append(el('h3', '', 'Disk Space Reclaim'), gauge, el('p', 'mono dim', `${fmtBytes(stagedBytes)} across ${staged.size} files staged`));
+    rail.append(el('h3', '', 'Disk Space Reclaim'), gauge, el('p', 'mono dim', `${fmtBytes(stagedBytes)} across ${staged.size.toLocaleString()} files staged`));
+    const deck = el('button', 'btn', 'Review Deck (T)'), vault = el('button', 'btn danger', `Quarantine (${staged.size + store.state.archived.size})`);
+    deck.onclick = openTriage; vault.onclick = openQuarantine;
+    rail.append(el('div', 'actions col'), deck, vault);
   }
 
   let lastView: View | undefined, lastRecords: FileRecord[] | undefined;
@@ -93,7 +102,7 @@ export function mountWorkbench(root: HTMLElement): void {
   store.subscribe(update); update();
 
   window.addEventListener('keydown', e => {
-    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    if ((e.target as HTMLElement).tagName === 'INPUT' || document.querySelector('.overlay')) return;
     const i = cells.findIndex(c => c.rec.id === store.state.selected);
     const go = (n: number): void => { const c = cells[Math.max(0, Math.min(cells.length - 1, n))]; if (c) { store.set({ selected: c.rec.id }); grid.scrollToIndex(cells.indexOf(c)); } };
     switch (e.key.toLowerCase()) {
@@ -103,6 +112,9 @@ export function mountWorkbench(root: HTMLElement): void {
       case 'arrowup': go(i - grid.cols); break;
       case 'x': toggle('staged'); break;
       case 's': toggle('kept'); break;
+      case 'z': store.undo(); break;
+      case 't': openTriage(); break;
+      case 'd': { const c = cells[i]; const m = c && cells.find(x => x.group === c.group && x.badge?.kind === 'master'); if (c && m && c !== m) openLoupe(m.rec, c.rec); break; }
     }
   });
 }

@@ -11,14 +11,29 @@ export interface Cell {
   readonly badge?: { kind: 'master' | 'similar' | 'exact'; pct?: number };
 }
 
-interface State { records: FileRecord[]; view: View; selected?: string; staged: Set<string>; kept: Set<string> }
+interface State { records: FileRecord[]; view: View; selected?: string; staged: Set<string>; kept: Set<string>; archived: Set<string> }
+type Marks = Pick<State, 'staged' | 'kept' | 'archived'>;
 
 /** Tiny observable store; every mutation replaces state and notifies subscribers. */
 class Store {
-  state: State = { records: [], view: 'all', staged: new Set(), kept: new Set() };
+  state: State = { records: [], view: 'all', staged: new Set(), kept: new Set(), archived: new Set() };
+  /** Directory handle when the archive is writable (File System Access API). */
+  root?: FileSystemDirectoryHandle;
+  writable = false;
+  private history: Marks[] = [];
   readonly files = new Map<string, File>();
   private subs = new Set<() => void>();
   subscribe(fn: () => void): () => void { this.subs.add(fn); return () => this.subs.delete(fn); }
+  /** Like `set` for marks, but pushes the previous marks onto the undo stack. */
+  commit(patch: Partial<Marks>): void { const { staged, kept, archived } = this.state; this.history.push({ staged, kept, archived }); this.set(patch); }
+  /** Moves one file into exactly one mark (or none), undoable. */
+  decide(id: string, kind: keyof Marks | null): void {
+    const next: Marks = { staged: new Set(this.state.staged), kept: new Set(this.state.kept), archived: new Set(this.state.archived) };
+    next.staged.delete(id); next.kept.delete(id); next.archived.delete(id);
+    if (kind) next[kind].add(id);
+    this.commit(next);
+  }
+  undo(): boolean { const h = this.history.pop(); if (!h) return false; this.set(h); return true; }
   set(patch: Partial<State>): void { this.state = { ...this.state, ...patch }; this.subs.forEach(f => f()); }
 }
 export const store = new Store();

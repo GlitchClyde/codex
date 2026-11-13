@@ -78,3 +78,24 @@ kbd { font: 400 .8rem var(--font-mono); border: 1px solid var(--hairline); borde
 .hashgrid i.on { background: var(--brass); border-color: var(--brass); }
 .actions { display: flex; gap: 8px; margin-top: 20px; }
 .btn.danger:hover { border-color: var(--oxblood-hi); color: var(--oxblood-hi); }
+
+/* ---- Overlays ---- */
+.overlay { position: fixed; inset: 0; background: #000b; display: grid; place-items: center; z-index: 20; padding: 24px; }
+.sheet { background: var(--panel); border: 1px solid var(--hairline); border-radius: 4px; padding: 24px 28px; width: min(760px, 100%); max-height: 100%; overflow-y: auto; box-shadow: 0 24px 60px #000a; }
+.sheet h2 { color: var(--brass); margin-bottom: 12px; }
+.sheet.loupe { width: min(1100px, 100%); } .sheet.deck { width: min(640px, 100%); }
+.big { font-size: 1.05rem; color: var(--oxblood-hi); }
+.breakdown { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: .85rem; } .breakdown dd { margin: 0; }
+.manifest { max-height: 220px; overflow-y: auto; margin: 14px 0; padding: 10px; font-size: .72rem; background: var(--canvas); border: 1px solid var(--hairline); border-radius: 3px; word-break: break-all; }
+.manifest .arch { color: var(--brass); }
+.opts { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+select, input[type=text], .opts input:not([type]) { background: var(--canvas); color: var(--ink); border: 1px solid var(--hairline); border-radius: 3px; padding: 8px 10px; font: inherit; }
+.actions.col { flex-direction: column; margin-top: 12px; } .actions.col .btn { width: 100%; }
+.deckimg { height: 380px; display: grid; place-items: center; color: var(--ink-dim); background: var(--canvas) center / contain no-repeat; border: 1px solid var(--hairline); margin-bottom: 12px; }
+.panes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pane { position: relative; height: 380px; overflow: hidden; background: var(--canvas); border: 1px solid var(--hairline); cursor: grab; touch-action: none; display: grid; }
+.pane .inner { width: 100%; height: 100%; display: grid; place-items: center; color: var(--ink-dim); background: center / contain no-repeat; transform-origin: 0 0; }
+.pane .tag { position: absolute; top: 8px; left: 8px; font: 500 .7rem var(--font-mono); background: #000a; padding: 2px 8px; border-radius: 10px; color: var(--brass); }
+.diff { width: 100%; margin: 14px 0; border-collapse: collapse; font-size: .78rem; }
+.diff th { text-align: left; color: var(--ink-dim); font-weight: 400; padding: 5px 8px; } .diff td { padding: 5px 8px; word-break: break-all; }
+.diff tr { border-bottom: 1px solid var(--hairline); } .diff tr.differs td { color: var(--brass); }

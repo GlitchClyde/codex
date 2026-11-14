@@ -94,7 +94,7 @@ export async function createDemoSource(): Promise<ArchiveSource> {
   add('Videos/clip_a.mp4', a, 'video/mp4', 80); add('Trips/Backup/clip_a.mp4', a, 'video/mp4', 10); add('Videos/clip_b.mp4', clip(2), 'video/mp4', 75);
   const budget = 'month,income,spend\njan,52000,31000\nfeb,52000,28400\n';
   add('Documents/budget.csv', budget, 'text/csv', 100); add('Trips/Backup/budget.csv', budget, 'text/csv', 20);
-  add('Documents/notes.md', '# Reading list\n- Dark Academia, revisited\n', 'text/markdown', 70); add('Documents/report.txt', 'Quarterly summary. Draft 3.', 'text/plain', 55);
+  add('Documents/notes.md', '# Reading list\n- Dark Academia, revisited\n', 'text/markdown', 70); add('Documents/report.txt', 'Quarterly summary. Draft 3.', 'text/plain', 55); add('Documents/report (1).txt', 'Quarterly summary. Draft 4.', 'text/plain', 30);
 
   const records = (f: { path: string; file: File }): FileRecord => ({ id: f.path, name: f.file.name, path: f.path, size: f.file.size, modified: f.file.lastModified, mime: f.file.type, folio: classify(f.file.name) });
   return { label: 'Demo Dataset', writable: true, async *scan() { for (const f of files) yield { record: records(f), file: f.file }; } };

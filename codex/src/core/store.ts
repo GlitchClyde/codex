@@ -1,4 +1,4 @@
-import { recommendMaster, exactGroups, similarImageGroups } from './groups';
+import { recommendMaster, exactGroups, similarImageGroups, similarDocumentGroups } from './groups';
 import { hamming } from './hashing/cluster';
 import type { FileRecord } from './types';
 
@@ -45,7 +45,7 @@ function groupCells(groups: FileRecord[][], kind: 'exact' | 'similar'): Cell[] {
     const master = recommendMaster(g);
     return g.map((rec): Cell => {
       if (rec.id === master.id) return { key: rec.id, rec, group: gi, badge: { kind: 'master' } };
-      const pct = kind === 'similar' && rec.pHash && master.pHash ? Math.round(100 - (hamming(BigInt('0x' + rec.pHash), BigInt('0x' + master.pHash)) / 64) * 100) : 100;
+      const pct = kind !== 'similar' ? 100 : rec.pHash && master.pHash ? Math.round(100 - (hamming(BigInt('0x' + rec.pHash), BigInt('0x' + master.pHash)) / 64) * 100) : Math.round((Math.min(rec.size, master.size) / Math.max(rec.size, master.size, 1)) * 100);
       return { key: rec.id, rec, group: gi, badge: { kind, pct } };
     });
   });
@@ -61,7 +61,7 @@ export function buildCells(records: FileRecord[], view: View, threshold = store.
   if (view === 'exact') cells = groupCells(exactGroups(records), 'exact');
   else if (view === 'similar') {
     const byId = new Map(records.map(r => [r.id, r]));
-    cells = groupCells(similarImageGroups(records, threshold).map(c => c.members.map(id => byId.get(id)!)), 'similar');
+    cells = groupCells([...similarImageGroups(records, threshold).map(c => c.members.map(id => byId.get(id)!)), ...similarDocumentGroups(records)], 'similar');
   } else {
     const pick: Record<string, (r: FileRecord) => boolean> = { all: () => true, clutter: r => r.folio === 'clutter', video: r => r.folio === 'video', document: r => r.folio === 'document' };
     cells = records.filter(pick[view]!).map(rec => ({ key: rec.id, rec }));

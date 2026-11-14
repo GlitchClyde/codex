@@ -1,6 +1,7 @@
 import { idb } from './fs/idb';
 import { refine } from './classify';
 import { readExif } from './meta/exif';
+import { readDocMeta } from './meta/doc';
 import { fingerprintVideo } from './media/video';
 import type { ArchiveSource, FileRecord } from './types';
 import type { WorkerPool } from '../workers/pool';
@@ -8,7 +9,7 @@ import type { WorkerPool } from '../workers/pool';
 export interface Progress { scanned: number; done: number; cached: number }
 
 /** Cache key: any change to path, size or mtime invalidates the entry. */
-const cacheKey = (r: FileRecord): string => `v2|${r.path}|${r.size}|${r.modified}`;
+const cacheKey = (r: FileRecord): string => `v3|${r.path}|${r.size}|${r.modified}`;
 
 async function process(rec: FileRecord, file: File, pool: WorkerPool): Promise<{ rec: FileRecord; hit: boolean }> {
   const cached = await idb.get<FileRecord>('files', cacheKey(rec));
@@ -23,6 +24,7 @@ async function process(rec: FileRecord, file: File, pool: WorkerPool): Promise<{
     const v = await fingerprintVideo(file);
     if (v) out = { ...out, width: v.width, height: v.height, duration: v.duration, frameDHashes: v.frameDHashes, framePHashes: v.framePHashes };
   }
+  if (rec.folio === 'document') out = { ...out, ...(await readDocMeta(file)) };
   out = refine(out);
   await idb.put('files', cacheKey(rec), out);
   return { rec: out, hit: false };

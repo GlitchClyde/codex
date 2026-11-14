@@ -7,18 +7,20 @@ const SCREEN_RES = new Set(['1920x1080', '2560x1440', '3840x2160', '1366x768', '
   '1080x1920', '1080x2340', '1080x2400', '1170x2532', '1179x2556', '1284x2778', '1290x2796', '750x1334', '828x1792']);
 
 /** Thresholds are tuned for the 256px-wide Laplacian in the worker; expose them for the UI later. */
-export const THRESHOLDS = { blurBelow: 60, pocketMeanBelow: 14, pocketVarianceBelow: 60 } as const;
+export const THRESHOLDS = { blurBelow: 60, pocketMeanBelow: 14, pocketVarianceBelow: 60 };
 
 /**
+ * Idempotent: always restarts from `baseFolio`, so changing THRESHOLDS and re-mapping records is safe.
  * Refines a first-pass folio using pixel statistics and filename patterns. Precedence:
  * temp artifacts → messaging forwards → pocket shots → blur. Screenshots are exempt from the
  * pixel checks (flat UI regions score as "blurry"). Camera-vs-download splitting needs EXIF
  * and lands with the metadata parser in step 3.
  */
 export function refine(r: FileRecord): FileRecord {
-  const next: FileRecord = { ...r };
+  const base = r.baseFolio ?? r.folio;
+  const next: FileRecord = { ...r, folio: base, baseFolio: base, clutterReason: undefined };
   const dims = r.width && r.height ? `${r.width}x${r.height}` : '';
-  if (next.folio === 'photo' && /\.png$/i.test(r.name) && SCREEN_RES.has(dims)) next.folio = 'screenshot';
+  if (base === 'photo' && /\.png$/i.test(r.name) && SCREEN_RES.has(dims)) { next.folio = 'screenshot'; next.baseFolio = 'screenshot'; }
 
   if (TEMP.test(r.name)) { next.folio = 'clutter'; next.clutterReason = 'temporary / cache artifact'; }
   else if (WHATSAPP.test(r.name)) { next.folio = 'clutter'; next.clutterReason = 'WhatsApp compressed forward'; }

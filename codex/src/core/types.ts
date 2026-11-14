@@ -24,6 +24,11 @@ export interface FileRecord {
   duration?: number;
   frameDHashes?: string[];
   framePHashes?: string[];
+  /** Folio before clutter rules ran, so thresholds can be re-applied live. */
+  baseFolio?: Folio;
+  /** Documents: first ~160 characters of plain text, or approximate PDF page count. */
+  snippet?: string;
+  pages?: number;
   make?: string;
   model?: string;
   /** EXIF DateTimeOriginal, as written by the camera. */

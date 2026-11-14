@@ -42,3 +42,26 @@ export function recommendMaster(group: readonly FileRecord[]): FileRecord {
   const px = (r: FileRecord): number => (r.width ?? 0) * (r.height ?? 0);
   return [...group].sort((a, b) => px(b) - px(a) || b.size - a.size || a.modified - b.modified)[0]!;
 }
+
+const stem = (n: string): string => n.replace(/\.[^.]+$/, '').toLowerCase().replace(/\(\d+\)|[-_ ]?(copy|final|v\d+|draft\d*)\b/g, '').replace(/[\s_-]+/g, ' ').trim();
+
+/**
+ * Document near-duplicates by heuristic: same normalized filename stem (copy/final/vN/(1) stripped)
+ * and sizes within 5% of their neighbour. Cheap, and deliberately conservative.
+ */
+export function similarDocumentGroups(rs: readonly FileRecord[]): FileRecord[][] {
+  const byStem = new Map<string, FileRecord[]>();
+  for (const r of rs) if (r.folio === 'document') (byStem.get(stem(r.name)) ?? byStem.set(stem(r.name), []).get(stem(r.name))!).push(r);
+  const out: FileRecord[][] = [];
+  for (const list of byStem.values()) {
+    const sorted = [...list].sort((a, b) => a.size - b.size);
+    let chain: FileRecord[] = [];
+    for (const r of sorted) {
+      const last = chain[chain.length - 1];
+      if (last && r.size <= last.size * 1.05 + 1) chain.push(r);
+      else { if (chain.length > 1) out.push(chain); chain = [r]; }
+    }
+    if (chain.length > 1) out.push(chain);
+  }
+  return out;
+}

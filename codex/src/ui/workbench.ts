@@ -3,6 +3,8 @@ import { thumbUrl } from '../core/thumb';
 import type { FileRecord } from '../core/types';
 import { el, fmtBytes } from './dom';
 import { VirtualGrid } from './components/virtualGrid';
+import { THRESHOLDS, refine } from '../core/classify';
+import { toast } from './toast';
 import { openLoupe } from './loupe';
 import { openTriage } from './triage';
 import { openQuarantine } from './quarantine';
@@ -67,7 +69,7 @@ export function mountWorkbench(root: HTMLElement): void {
     dl.append(...kv('Size', fmtBytes(r.size)), ...kv('Dimensions', r.width ? `${r.width} × ${r.height}` : undefined),
       ...kv('Duration', r.duration ? `${r.duration.toFixed(1)} s` : undefined), ...kv('Modified', new Date(r.modified).toISOString().slice(0, 19).replace('T', ' ')),
       ...kv('Camera', r.make || r.model ? `${r.make ?? ''} ${r.model ?? ''}`.trim() : r.folio === 'photo' ? 'none (web / edited)' : undefined),
-      ...kv('Taken', r.taken), ...kv('Folio', r.clutterReason ? `${r.folio} — ${r.clutterReason}` : r.folio), ...kv('SHA-256', r.sha256?.slice(0, 24) + '…'));
+      ...kv('Taken', r.taken), ...kv('Pages', r.pages ? `≈ ${r.pages}` : undefined), ...kv('Excerpt', r.snippet), ...kv('Folio', r.clutterReason ? `${r.folio} — ${r.clutterReason}` : r.folio), ...kv('SHA-256', r.sha256?.slice(0, 24) + '…'));
     ledger.appendChild(dl);
     if (r.pHash) ledger.append(el('h3', '', 'pHash'), hashGrid(r.pHash));
     const row = el('div', 'actions');
@@ -85,7 +87,9 @@ export function mountWorkbench(root: HTMLElement): void {
 
   function toggle(which: 'staged' | 'kept'): void {
     const id = store.state.selected; if (!id) return;
-    store.decide(id, store.state[which].has(id) ? null : which);
+    const was = store.state[which].has(id);
+    store.decide(id, was ? null : which);
+    toast(was ? 'Mark cleared' : which === 'staged' ? 'Staged for removal' : 'Marked to keep', 'Undo', () => store.undo());
   }
 
   /** Stages every non-master in one cluster (or all clusters in the view) and keeps the masters. Undoable. */
@@ -94,6 +98,8 @@ export function mountWorkbench(root: HTMLElement): void {
     const masters = pick.filter(c => c.badge?.kind === 'master').map(c => c.rec.id);
     const redundant = new Set(pick.filter(c => c.badge?.kind !== 'master').map(c => c.rec.id));
     const s = store.state;
+    if (!redundant.size) { toast('Nothing redundant to stage'); return; }
+    toast(`${redundant.size.toLocaleString()} staged · ${masters.length.toLocaleString()} master${masters.length === 1 ? '' : 's'} kept`, 'Undo', () => store.undo());
     store.commit({ staged: new Set([...s.staged, ...redundant]), kept: new Set([...[...s.kept].filter(id => !redundant.has(id)), ...masters]), archived: new Set([...s.archived].filter(id => !redundant.has(id))) });
   }
 
@@ -112,6 +118,13 @@ export function mountWorkbench(root: HTMLElement): void {
       sl.type = 'range'; sl.min = '0'; sl.max = '12'; sl.value = String(store.state.threshold);
       sl.oninput = () => { lab.textContent = `Hamming ≤ ${sl.value}`; };
       sl.onchange = () => store.set({ threshold: Number(sl.value) });
+      rail.append(lab, sl);
+    }
+    if (view === 'clutter') {
+      const lab = el('label', 'dim mono', `Blur below ${THRESHOLDS.blurBelow}`), sl = el('input');
+      sl.type = 'range'; sl.min = '10'; sl.max = '200'; sl.step = '5'; sl.value = String(THRESHOLDS.blurBelow);
+      sl.oninput = () => { lab.textContent = `Blur below ${sl.value}`; };
+      sl.onchange = () => { THRESHOLDS.blurBelow = Number(sl.value); store.set({ records: store.state.records.map(refine) }); };
       rail.append(lab, sl);
     }
     const total = records.reduce((s, r) => s + r.size, 0), stagedBytes = records.filter(r => staged.has(r.id)).reduce((s, r) => s + r.size, 0);

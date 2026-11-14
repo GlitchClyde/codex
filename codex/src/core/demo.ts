@@ -89,9 +89,23 @@ export async function createDemoSource(): Promise<ArchiveSource> {
     for (let i = 0; i < 9; i++) { g.fillStyle = `hsl(${r() * 360} 40% 60%)`; g.fillRect(80 + r() * 1200, 120 + i * 100, 200 + r() * 500, 60); }
     add(`Screenshots/Screenshot_2026-03-0${n}-114${n}.png`, await c.convertToBlob({ type: 'image/png' }), 'image/png', 60 - n);
   }
-  const clip = (seed: number): Uint8Array<ArrayBuffer> => { const r = rng(seed), b = new Uint8Array(200_000); for (let i = 0; i < b.length; i++) b[i] = (r() * 256) | 0; return b; };
-  const a = clip(1);
-  add('Videos/clip_a.mp4', a, 'video/mp4', 80); add('Trips/Backup/clip_a.mp4', a, 'video/mp4', 10); add('Videos/clip_b.mp4', clip(2), 'video/mp4', 75);
+  const box = (type: string, ...parts: Uint8Array[]): Uint8Array<ArrayBuffer> => {
+    const n = parts.reduce((t, x) => t + x.length, 0), out = new Uint8Array(8 + n);
+    new DataView(out.buffer).setUint32(0, 8 + n); out.set(new TextEncoder().encode(type), 4);
+    let o = 8; for (const x of parts) { out.set(x, o); o += x.length; }
+    return out;
+  };
+  const u32 = (...v: number[]): Uint8Array<ArrayBuffer> => { const b = new Uint8Array(v.length * 4), d = new DataView(b.buffer); v.forEach((x, i) => d.setUint32(i * 4, x)); return b; };
+  /** Random payload wrapped in a minimal but parseable ftyp + moov (mvhd, stsd) so codec/duration show in the demo. */
+  const clip = (seed: number, codec: string, secs: number): Uint8Array<ArrayBuffer> => {
+    const r = rng(seed), noise = new Uint8Array(200_000);
+    for (let i = 0; i < noise.length; i++) noise[i] = (r() * 256) | 0;
+    const enc = new TextEncoder();
+    const moov = box('moov', box('mvhd', u32(0, 0, 0, 1000, secs * 1000), new Uint8Array(80)), box('stsd', u32(0, 1, 16), enc.encode(codec), new Uint8Array(8)));
+    return Uint8Array.from([...box('ftyp', enc.encode('isom'), u32(0)), ...moov, ...box('mdat', noise)]);
+  };
+  const a = clip(1, 'avc1', 12);
+  add('Videos/clip_a.mp4', a, 'video/mp4', 80); add('Trips/Backup/clip_a.mp4', a, 'video/mp4', 10); add('Videos/clip_b.mp4', clip(2, 'hvc1', 31), 'video/mp4', 75);
   const budget = 'month,income,spend\njan,52000,31000\nfeb,52000,28400\n';
   add('Documents/budget.csv', budget, 'text/csv', 100); add('Trips/Backup/budget.csv', budget, 'text/csv', 20);
   add('Documents/notes.md', '# Reading list\n- Dark Academia, revisited\n', 'text/markdown', 70); add('Documents/report.txt', 'Quarterly summary. Draft 3.', 'text/plain', 55); add('Documents/report (1).txt', 'Quarterly summary. Draft 4.', 'text/plain', 30);

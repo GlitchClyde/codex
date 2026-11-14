@@ -33,14 +33,20 @@ export function similarVideoGroups(rs: readonly FileRecord[], threshold: number,
   return [...g.values()].filter(m => m.length > 1);
 }
 
+const exifTime = (r: FileRecord): number => {
+  const m = r.taken?.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+  return m ? Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!, +m[6]!) : r.modified;
+};
+
 /**
- * Recommends the Master Copy: most pixels, then largest file (proxy for bitrate/quality),
- * then oldest modified time (closest to the original). Everything else is a removal
- * *candidate*; nothing is staged or deleted here.
+ * Recommends the Master Copy in this order: most pixels, largest file (bitrate proxy), richest
+ * EXIF (make, model, capture date present), then earliest capture time (EXIF date, falling back
+ * to modified time). Everything else is a removal *candidate*; nothing is staged or deleted here.
  */
 export function recommendMaster(group: readonly FileRecord[]): FileRecord {
   const px = (r: FileRecord): number => (r.width ?? 0) * (r.height ?? 0);
-  return [...group].sort((a, b) => px(b) - px(a) || b.size - a.size || a.modified - b.modified)[0]!;
+  const rich = (r: FileRecord): number => (r.make ? 1 : 0) + (r.model ? 1 : 0) + (r.taken ? 1 : 0);
+  return [...group].sort((a, b) => px(b) - px(a) || b.size - a.size || rich(b) - rich(a) || exifTime(a) - exifTime(b))[0]!;
 }
 
 const stem = (n: string): string => n.replace(/\.[^.]+$/, '').toLowerCase().replace(/\(\d+\)|[-_ ]?(copy|final|v\d+|draft\d*)\b/g, '').replace(/[\s_-]+/g, ' ').trim();

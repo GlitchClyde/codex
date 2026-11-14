@@ -10,7 +10,7 @@
 - **Near-duplicates:** dHash and DCT pHash on downscaled grayscale, single-linkage clustering with an adjustable Hamming threshold. Videos compare three keyframes plus duration.
 - **Documents:** plain-text excerpts, approximate PDF page counts, and near-duplicate detection by normalized filename stem plus size.
 - **Clutter detection:** live blur-sensitivity slider; Laplacian-variance blur, pocket-shot luminance, WhatsApp/Messenger forwards, temp artifacts.
-- **Master Copy recommendation:** highest resolution, then largest file, then oldest. One click stages the rest of a cluster, and every mark is undoable.
+- **Master Copy recommendation:** highest resolution, then largest file, then richest EXIF, then earliest capture time. One click stages the rest of a cluster, and every mark is undoable.
 - **Human-in-the-loop:** side-by-side loupe with synced zoom/pan and a metadata diff, a keyboard-driven review deck, and a Quarantine with a full manifest and confirmation.
 - **Safe execution:** soft delete mirrors paths into `_CODEX_TRASH`, verifies byte size, and only then removes the original. Permanent purge needs a typed confirmation. JSON/CSV audit logs are exportable. Browsers without write access get reviewable `.ps1`/`.sh` scripts.
 
@@ -38,4 +38,4 @@ npm run build    # type-check + production build
 Direct deletion needs a Chromium-based browser (File System Access API). Others use the read-only fallback.
 
 ## Limitations
-Video codec/bitrate are not exposed by the browser. HEIC/RAW decode depends on the browser. Clustering is O(n²), which is fine to roughly 20k images per view.
+Video codec, duration and bitrate come from a small built-in MP4/MOV `moov` parser; MKV/WebM report only what the browser exposes. HEIC/RAW decode depends on the browser. Clustering is O(n²), which is fine to roughly 20k images per view.

@@ -2,6 +2,7 @@ import { idb } from './fs/idb';
 import { refine } from './classify';
 import { readExif } from './meta/exif';
 import { readDocMeta } from './meta/doc';
+import { readMp4 } from './meta/mp4';
 import { fingerprintVideo } from './media/video';
 import type { ArchiveSource, FileRecord } from './types';
 import type { WorkerPool } from '../workers/pool';
@@ -9,7 +10,7 @@ import type { WorkerPool } from '../workers/pool';
 export interface Progress { scanned: number; done: number; cached: number }
 
 /** Cache key: any change to path, size or mtime invalidates the entry. */
-const cacheKey = (r: FileRecord): string => `v3|${r.path}|${r.size}|${r.modified}`;
+const cacheKey = (r: FileRecord): string => `v4|${r.path}|${r.size}|${r.modified}`;
 
 async function process(rec: FileRecord, file: File, pool: WorkerPool): Promise<{ rec: FileRecord; hit: boolean }> {
   const cached = await idb.get<FileRecord>('files', cacheKey(rec));
@@ -22,6 +23,7 @@ async function process(rec: FileRecord, file: File, pool: WorkerPool): Promise<{
   if (isImage && /\.jpe?g$/i.test(rec.name)) out = { ...out, ...(await readExif(file)) };
   if (rec.folio === 'video') {
     const v = await fingerprintVideo(file);
+    if (/\.(mp4|mov|m4v)$/i.test(rec.name)) { const m = await readMp4(file); out = { ...out, codec: m.codec, audioCodec: m.audioCodec, bitrate: m.bitrate, duration: out.duration ?? m.duration }; }
     if (v) out = { ...out, width: v.width, height: v.height, duration: v.duration, frameDHashes: v.frameDHashes, framePHashes: v.framePHashes };
   }
   if (rec.folio === 'document') out = { ...out, ...(await readDocMeta(file)) };

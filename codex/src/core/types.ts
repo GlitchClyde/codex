@@ -29,6 +29,11 @@ export interface FileRecord {
   /** Documents: first ~160 characters of plain text, or approximate PDF page count. */
   snippet?: string;
   pages?: number;
+  /** Video container metadata read from the MP4/MOV `moov` box. */
+  codec?: string;
+  audioCodec?: string;
+  /** Average bits per second (file size ÷ duration). */
+  bitrate?: number;
   make?: string;
   model?: string;
   /** EXIF DateTimeOriginal, as written by the camera. */

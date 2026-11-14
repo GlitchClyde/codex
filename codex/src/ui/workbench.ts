@@ -67,7 +67,7 @@ export function mountWorkbench(root: HTMLElement): void {
     ledger.appendChild(el('p', 'crumb mono', r.path.split('/').join(' › ')));
     const dl = el('dl');
     dl.append(...kv('Size', fmtBytes(r.size)), ...kv('Dimensions', r.width ? `${r.width} × ${r.height}` : undefined),
-      ...kv('Duration', r.duration ? `${r.duration.toFixed(1)} s` : undefined), ...kv('Modified', new Date(r.modified).toISOString().slice(0, 19).replace('T', ' ')),
+      ...kv('Duration', r.duration ? `${r.duration.toFixed(1)} s` : undefined), ...kv('Codec', r.codec ? `${r.codec}${r.audioCodec ? ' + ' + r.audioCodec : ''}` : undefined), ...kv('Bitrate', r.bitrate ? `${(r.bitrate / 1e6).toFixed(2)} Mb/s` : undefined), ...kv('Modified', new Date(r.modified).toISOString().slice(0, 19).replace('T', ' ')),
       ...kv('Camera', r.make || r.model ? `${r.make ?? ''} ${r.model ?? ''}`.trim() : r.folio === 'photo' ? 'none (web / edited)' : undefined),
       ...kv('Taken', r.taken), ...kv('Pages', r.pages ? `≈ ${r.pages}` : undefined), ...kv('Excerpt', r.snippet), ...kv('Folio', r.clutterReason ? `${r.folio} — ${r.clutterReason}` : r.folio), ...kv('SHA-256', r.sha256?.slice(0, 24) + '…'));
     ledger.appendChild(dl);
@@ -121,11 +121,15 @@ export function mountWorkbench(root: HTMLElement): void {
       rail.append(lab, sl);
     }
     if (view === 'clutter') {
-      const lab = el('label', 'dim mono', `Blur below ${THRESHOLDS.blurBelow}`), sl = el('input');
-      sl.type = 'range'; sl.min = '10'; sl.max = '200'; sl.step = '5'; sl.value = String(THRESHOLDS.blurBelow);
-      sl.oninput = () => { lab.textContent = `Blur below ${sl.value}`; };
-      sl.onchange = () => { THRESHOLDS.blurBelow = Number(sl.value); store.set({ records: store.state.records.map(refine) }); };
-      rail.append(lab, sl);
+      const slider = (name: string, min: number, max: number, step: number, key: 'blurBelow' | 'pocketMeanBelow'): void => {
+        const lab = el('label', 'dim mono', `${name} ${THRESHOLDS[key]}`), sl = el('input');
+        sl.type = 'range'; sl.min = String(min); sl.max = String(max); sl.step = String(step); sl.value = String(THRESHOLDS[key]);
+        sl.oninput = () => { lab.textContent = `${name} ${sl.value}`; };
+        sl.onchange = () => { THRESHOLDS[key] = Number(sl.value); store.set({ records: store.state.records.map(refine) }); };
+        rail.append(lab, sl);
+      };
+      slider('Blur below', 10, 200, 5, 'blurBelow');
+      slider('Too dark below', 2, 40, 1, 'pocketMeanBelow');
     }
     const total = records.reduce((s, r) => s + r.size, 0), stagedBytes = records.filter(r => staged.has(r.id)).reduce((s, r) => s + r.size, 0);
     const gauge = el('div', 'gauge'), fill = el('div', 'fill');

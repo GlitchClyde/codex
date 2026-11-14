@@ -52,3 +52,14 @@ CODEX assumes every filename, EXIF string and document excerpt is hostile.
 - **Supply chain:** `package-lock.json` is committed and CI uses `npm ci --ignore-scripts`.
 
 Not possible from a static page: HTTP headers (e.g. `Permissions-Policy`, `frame-ancestors`) can't be set via `<meta>` on GitHub Pages, so they are omitted rather than faked. The File System Access API does not expose symlinks, so they cannot be detected.
+
+## Using CODEX in four steps
+1. **Open a folder:** nothing is uploaded.
+2. **Look at the groups:** exact duplicates, similar clusters, low-relevance review. The gold BEST badge is the suggested keeper.
+3. **Mark files:** `X` marks a file for removal, `S` keeps it, `Z` undoes. Marking deletes nothing.
+4. **Clean up:** marked files move into `_CODEX_TRASH` inside your archive (restorable). "Delete forever" is the only permanent option and requires typing DELETE.
+
+Firefox, Zen and Safari lack the folder-editing API, so there CODEX scans read-only and Clean up produces a script. Use Chrome or Edge for one-click cleanup.
+
+## Recycle Bin
+Browsers cannot send files to the OS Recycle Bin. "Send to the Recycle Bin" in Clean Up therefore downloads a short script: a `.ps1` for Windows (uses `Microsoft.VisualBasic.FileIO` with `SendToRecycleBin`) and a `.sh` for macOS/Linux (Finder, `gio trash` or `trash-put`). In Chrome/Edge the direct "Delete forever" option bypasses the Recycle Bin by design.

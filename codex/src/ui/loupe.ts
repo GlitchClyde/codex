@@ -8,12 +8,12 @@ export function openLoupe(master: FileRecord, cand: FileRecord): void {
   const urls: string[] = [];
   const { box, close } = overlay(() => urls.forEach(URL.revokeObjectURL));
   box.classList.add('loupe');
-  box.appendChild(el('h2', '', 'Loupe'));
+  box.appendChild(el('h2', '', 'Compare'));
 
   let scale = 1, tx = 0, ty = 0;
   const imgs: HTMLElement[] = [];
   const panes = el('div', 'panes');
-  for (const [label, r] of [['Master', master], ['Candidate', cand]] as const) {
+  for (const [label, r] of [['Best copy', master], ['Other copy', cand]] as const) {
     const pane = el('div', 'pane'), inner = el('div', 'inner');
     const f = store.files.get(r.id);
     if (f && /^image\//.test(f.type)) { const u = URL.createObjectURL(f); urls.push(u); inner.style.backgroundImage = `url(${u})`; } else inner.textContent = 'No preview';
@@ -44,7 +44,7 @@ export function openLoupe(master: FileRecord, cand: FileRecord): void {
   box.appendChild(table);
 
   const row = el('div', 'actions');
-  const keep = el('button', 'btn', 'Keep candidate'), stage = el('button', 'btn danger', 'Stage candidate');
+  const keep = el('button', 'btn', 'Keep this copy'), stage = el('button', 'btn danger', 'Remove this copy');
   keep.onclick = () => { store.decide(cand.id, 'kept'); close(); };
   stage.onclick = () => { store.decide(cand.id, 'staged'); close(); };
   row.append(keep, stage); box.appendChild(row);

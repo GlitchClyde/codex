@@ -2,7 +2,8 @@ import { hashFile } from '../hashing/sha256';
 import type { FileRecord } from '../types';
 import { hasControl, isSafeRelPath } from './guards';
 
-export type Action = 'trash' | 'archive' | 'purge';
+/** `recycle` (OS Recycle Bin / Trash) is script-only: browsers cannot reach it. */
+export type Action = 'trash' | 'archive' | 'purge' | 'recycle';
 export interface PlanItem { rec: FileRecord; action: Action }
 export interface LogEntry { path: string; action: Action; size: number; sha256?: string; time: string; ok: boolean; error?: string }
 
@@ -27,6 +28,7 @@ export async function executePlan(root: FileSystemDirectoryHandle, items: PlanIt
     const entry: LogEntry = { path: rec.path, action, size: rec.size, sha256: rec.sha256, time: new Date().toISOString(), ok: false };
     try {
       if (!isSafeRelPath(rec.path)) throw new Error('unsafe path refused');
+      if (action === 'recycle') throw new Error('the Recycle Bin needs the downloadable script; browsers cannot access it');
       const parts = rec.path.split('/'), name = parts.pop()!;
       const parent = await dir(root, parts, false);
       const handle = await parent.getFileHandle(name);
@@ -70,21 +72,27 @@ export const shQuote = (s: string): string => `'${s.replace(/'/g, `'\\''`)}'`;
 export const psQuote = (s: string): string => `'${s.replace(/['\u2018\u2019\u201a\u201b]/g, m => m + m)}'`;
 
 /**
- * Cleanup script for browsers without write access. Run from the folder that CONTAINS the scanned folder.
- * Paths are passed as single-quoted literals; PowerShell uses .NET file APIs (no wildcard parsing, so
- * `[ ]` and leading `-` are inert) and the file carries a BOM so Windows PowerShell 5.1 reads UTF-8.
- * Names containing control or direction-override characters are skipped and listed as comments.
+ * Cleanup script for the Recycle Bin option and for browsers without write access. Run it from the
+ * folder that CONTAINS the scanned folder. Paths are single-quoted literals. PowerShell uses .NET file
+ * APIs (no wildcard parsing, so `[ ]` and a leading `-` are inert); `B` sends to the Recycle Bin through
+ * Microsoft.VisualBasic, and the file carries a BOM so Windows PowerShell 5.1 reads UTF-8. The POSIX
+ * script's `T` uses Finder (macOS), `gio trash` or `trash-put`. Names with control or direction-override
+ * characters are skipped and listed as comments.
  */
 export function cleanupScript(items: PlanItem[], shell: 'ps1' | 'sh'): string {
   const note = '# CODEX cleanup. Run from the folder CONTAINING the scanned folder. Review every line before running.';
   const head = shell === 'sh'
-    ? `#!/bin/sh\n${note}\nset -u\n`
-    : `\uFEFF${note}\n$root = (Get-Location).ProviderPath\nfunction M($s, $d) { $S = [IO.Path]::Combine($root, $s); $D = [IO.Path]::Combine($root, $d); if ([IO.File]::Exists($D)) { Write-Warning "exists: $d"; return }; [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($D)) | Out-Null; [IO.File]::Move($S, $D) }\nfunction R($s) { [IO.File]::Delete([IO.Path]::Combine($root, $s)) }\n`;
+    ? `#!/bin/sh\n${note}\nset -u\nT() { if [ "$(uname)" = Darwin ]; then osascript -e 'on run argv' -e 'tell application "Finder" to delete (POSIX file (item 1 of argv) as alias)' -e 'end run' "$PWD/$1"; elif command -v gio >/dev/null 2>&1; then gio trash -- "$1"; elif command -v trash-put >/dev/null 2>&1; then trash-put -- "$1"; else echo "No Trash tool found; skipped: $1" >&2; fi; }\n`
+    : `\uFEFF${note}\nAdd-Type -AssemblyName Microsoft.VisualBasic\n$root = (Get-Location).ProviderPath\nfunction B($s) { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile([IO.Path]::GetFullPath([IO.Path]::Combine($root, $s)), 'OnlyErrorDialogs', 'SendToRecycleBin') }\nfunction M($s, $d) { $S = [IO.Path]::Combine($root, $s); $D = [IO.Path]::Combine($root, $d); if ([IO.File]::Exists($D)) { Write-Warning "exists: $d"; return }; [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($D)) | Out-Null; [IO.File]::Move($S, $D) }\nfunction R($s) { [IO.File]::Delete([IO.Path]::Combine($root, $s)) }\n`;
   const lines = items.map(({ rec, action }) => {
     const p = rec.path;
     if (hasControl(p) || !isSafeRelPath(p)) return `# SKIPPED (unsafe or hidden characters in name): ${p.replace(/[^\x20-\x7e]/g, '?')}`;
     const dest = `${action === 'archive' ? '_Archive' : '_CODEX_TRASH'}/${p}`;
-    if (shell === 'sh') return action === 'purge' ? `rm -- ${shQuote(p)}` : `mkdir -p -- "$(dirname -- ${shQuote(dest)})" && mv -n -- ${shQuote(p)} ${shQuote(dest)}`;
+    if (shell === 'sh') {
+      if (action === 'recycle') return `T ${shQuote(p)}`;
+      return action === 'purge' ? `rm -- ${shQuote(p)}` : `mkdir -p -- "$(dirname -- ${shQuote(dest)})" && mv -n -- ${shQuote(p)} ${shQuote(dest)}`;
+    }
+    if (action === 'recycle') return `B ${psQuote(p)}`;
     return action === 'purge' ? `R ${psQuote(p)}` : `M ${psQuote(p)} ${psQuote(dest)}`;
   });
   return head + lines.join('\n') + '\n';

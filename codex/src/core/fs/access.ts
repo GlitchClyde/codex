@@ -37,7 +37,7 @@ export async function openDirectory(): Promise<ArchiveSource & { handle: FileSys
 }
 
 /** Read-only fallback using <input webkitdirectory>; deletion is exported as a script instead. */
-export function openFromInput(files: FileList): ArchiveSource {
+export function openFromInput(files: ArrayLike<File>): ArchiveSource {
   return {
     label: 'Selected folder', writable: false,
     async *scan() {

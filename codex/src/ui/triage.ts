@@ -1,7 +1,7 @@
 import { store } from '../core/store';
 import { el, fmtBytes, overlay } from './dom';
 
-/** Keyboard-driven review of clutter candidates and screenshots: J/K, X stage, S keep, M archive, Z undo. */
+/** Keyboard-driven review of clutter candidates and screenshots: J/K, X remove, S keep, M archive, Z undo. */
 export function openTriage(): void {
   const queue = store.state.records.filter(r => r.folio === 'clutter' || r.folio === 'screenshot');
   let i = 0, url: string | undefined;
@@ -11,15 +11,15 @@ export function openTriage(): void {
 
   const render = (): void => {
     if (url) URL.revokeObjectURL(url);
-    box.replaceChildren(el('h2', '', 'Review Deck'));
+    box.replaceChildren(el('h2', '', 'Quick Review'));
     const r = queue[i];
-    if (!r) { box.appendChild(el('p', 'dim', queue.length ? 'Deck complete. Open the Quarantine to review what you staged.' : 'No clutter candidates found.')); return; }
+    if (!r) { box.appendChild(el('p', 'dim', queue.length ? 'All done. Press Esc, then use Clean up to finish.' : 'No clutter candidates found.')); return; }
     const f = store.files.get(r.id), s = store.state;
     const stage = el('div', 'deckimg', f && /^image\//.test(f.type) ? '' : 'No preview');
     if (f && /^image\//.test(f.type)) { url = URL.createObjectURL(f); stage.style.backgroundImage = `url(${url})`; }
     const mark = s.staged.has(r.id) ? 'staged' : s.kept.has(r.id) ? 'kept' : s.archived.has(r.id) ? 'archived' : '';
-    box.append(stage, el('p', 'mono', r.path), el('p', 'dim', `${r.clutterReason ?? r.folio} · ${fmtBytes(r.size)}${mark ? ` · ${mark.toUpperCase()}` : ''}`),
-      el('p', 'dim mono', `${(i + 1).toLocaleString()} / ${queue.length.toLocaleString()}   J/K move · X stage · S keep · M ${store.writable ? 'archive' : '(needs folder access)'} · Z undo · Esc close`));
+    box.append(stage, el('p', 'mono', r.path), el('p', 'dim', `${r.clutterReason ?? r.folio} · ${fmtBytes(r.size)}${mark ? ` · ${({ staged: 'MARKED FOR REMOVAL', kept: 'KEEP', archived: 'MOVE TO _ARCHIVE' } as Record<string, string>)[mark]}` : ''}`),
+      el('p', 'dim mono', `${(i + 1).toLocaleString()} / ${queue.length.toLocaleString()}   J/K move · X remove · S keep · M ${store.writable ? 'archive' : '(needs folder access)'} · Z undo · Esc close`));
   };
 
   const act = (kind: 'staged' | 'kept' | 'archived'): void => {

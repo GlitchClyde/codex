@@ -5,6 +5,7 @@ import { el, fmtBytes } from './dom';
 import { VirtualGrid } from './components/virtualGrid';
 import { THRESHOLDS, refine } from '../core/classify';
 import { toast } from './toast';
+import { icon, iconLabel, type IconName } from './icons';
 import { purgeLocalData } from '../core/privacy';
 import { stripJpegMetadata } from '../core/meta/strip';
 import { download } from './dom';
@@ -14,10 +15,10 @@ import { openQuarantine } from './quarantine';
 
 const FOLIOS: Array<[View, string]> = [['all', 'All Files'], ['exact', 'Exact Duplicates'], ['similar', 'Similar Clusters'], ['clutter', 'Low-Relevance Review'], ['video', 'Videos'], ['document', 'Documents']];
 
-const GLYPH: Record<View, string> = { all: '❦', exact: '⧉', similar: '≈', clutter: '☙', video: '▷', document: '❡' };
+const FOLIO_ICON: Record<View, IconName> = { all: 'local-disk', exact: 'folder', similar: 'network', clutter: 'recycle-bin', video: 'desktop', document: 'documents' };
 const VIEW_INFO: Record<View, { title: string; blurb: string; empty: string }> = {
   all: { title: 'The Collection', blurb: 'Every specimen, as catalogued.', empty: 'The shelves are bare.' },
-  exact: { title: 'Exact Duplicates', blurb: 'Byte-identical copies, bound together. The Master is crowned in brass.', empty: 'No identical twins found.' },
+  exact: { title: 'Exact Duplicates', blurb: 'Byte-identical copies, bound together. The best copy is marked in brass.', empty: 'No identical twins found.' },
   similar: { title: 'Similar Clusters', blurb: 'Visually related frames, grouped by Hamming distance.', empty: 'Nothing resembles anything else at this threshold.' },
   clutter: { title: 'Low-Relevance Review', blurb: 'Forwards, blurs and pocket shots awaiting your verdict.', empty: 'No clutter candidates. A tidy archive.' },
   video: { title: 'Motion Media', blurb: 'Fingerprinted by keyframe and duration.', empty: 'No films in this collection.' },
@@ -38,7 +39,7 @@ export function mountWorkbench(root: HTMLElement): void {
   const shell = el('div', 'bench');
   const rail = el('aside', 'rail'), center = el('main', 'center'), head = el('header', 'head'), stage = el('div', 'stage'), ledger = el('aside', 'ledger');
   const empty = el('div', 'empty'), hints = el('footer', 'hints');
-  for (const [k, t] of [['J K', 'navigate'], ['X', 'stage'], ['S', 'keep'], ['D', 'compare'], ['T', 'deck'], ['Z', 'undo'], ['?', 'help']] as const) { const h = el('span'); h.append(el('kbd', '', k), ` ${t}`); hints.appendChild(h); }
+  for (const [k, t] of [['J K', 'navigate'], ['X', 'remove'], ['S', 'keep'], ['D', 'compare'], ['T', 'quick review'], ['Z', 'undo'], ['?', 'help']] as const) { const h = el('span'); h.append(el('kbd', '', k), ` ${t}`); hints.appendChild(h); }
   center.append(head, stage, empty, hints);
   shell.append(rail, center, ledger); root.appendChild(shell);
 
@@ -56,7 +57,7 @@ export function mountWorkbench(root: HTMLElement): void {
       if (f && /^image\//.test(f.type)) void thumbUrl(r, f).then(u => { if (u) { th.textContent = ''; th.style.backgroundImage = `url(${u})`; } });
     }
     e.append(th, el('div', 'cname mono', r.name), el('div', 'csize mono', fmtBytes(r.size)));
-    if (c.badge) e.appendChild(el('span', `pill ${c.badge.kind}`, c.badge.kind === 'master' ? 'MASTER' : `${c.badge.pct ?? 100}%`));
+    if (c.badge) e.appendChild(el('span', `pill ${c.badge.kind}`, c.badge.kind === 'master' ? 'BEST' : `${c.badge.pct ?? 100}%`));
     e.addEventListener('click', () => store.set({ selected: r.id }));
     return e;
   });
@@ -76,7 +77,7 @@ export function mountWorkbench(root: HTMLElement): void {
     ledger.appendChild(dl);
     if (r.pHash) ledger.append(el('h3', '', 'pHash'), hashGrid(r.pHash));
     const row = el('div', 'actions');
-    const keep = el('button', 'btn', 'Keep (S)'), stage = el('button', 'btn danger', 'Stage (X)');
+    const keep = el('button', 'btn', 'Keep (S)'), stage = el('button', 'btn danger', 'Remove (X)');
     keep.onclick = () => toggle('kept'); stage.onclick = () => toggle('staged');
     row.append(keep, stage);
     const cell = cells.find(c => c.rec.id === r.id);
@@ -84,7 +85,7 @@ export function mountWorkbench(root: HTMLElement): void {
       const master = cells.find(c => c.group === cell.group && c.badge?.kind === 'master');
       if (master) { const cmp = el('button', 'btn', 'Compare (D)'); cmp.onclick = () => openLoupe(master.rec, r); row.appendChild(cmp); }
     }
-    if (cell?.group !== undefined) { const gb = el('button', 'btn', 'Stage redundant'); gb.onclick = () => stageRedundant(cell.group); row.appendChild(gb); }
+    if (cell?.group !== undefined) { const gb = el('button', 'btn', 'Remove extra copies'); gb.onclick = () => stageRedundant(cell.group); row.appendChild(gb); }
     const file = store.files.get(r.id);
     if (file && /\.jpe?g$/i.test(r.name)) {
       const clean = el('button', 'btn', 'Export without EXIF');
@@ -98,7 +99,7 @@ export function mountWorkbench(root: HTMLElement): void {
     const id = store.state.selected; if (!id) return;
     const was = store.state[which].has(id);
     store.decide(id, was ? null : which);
-    toast(was ? 'Mark cleared' : which === 'staged' ? 'Staged for removal' : 'Marked to keep', 'Undo', () => store.undo());
+    toast(was ? 'Mark cleared' : which === 'staged' ? 'Marked for removal' : 'Marked to keep', 'Undo', () => store.undo());
   }
 
   /** Stages every non-master in one cluster (or all clusters in the view) and keeps the masters. Undoable. */
@@ -107,8 +108,8 @@ export function mountWorkbench(root: HTMLElement): void {
     const masters = pick.filter(c => c.badge?.kind === 'master').map(c => c.rec.id);
     const redundant = new Set(pick.filter(c => c.badge?.kind !== 'master').map(c => c.rec.id));
     const s = store.state;
-    if (!redundant.size) { toast('Nothing redundant to stage'); return; }
-    toast(`${redundant.size.toLocaleString()} staged · ${masters.length.toLocaleString()} master${masters.length === 1 ? '' : 's'} kept`, 'Undo', () => store.undo());
+    if (!redundant.size) { toast('No extra copies here'); return; }
+    toast(`${redundant.size.toLocaleString()} extra cop${redundant.size === 1 ? 'y' : 'ies'} marked for removal · best copy kept`, 'Undo', () => store.undo());
     store.commit({ staged: new Set([...s.staged, ...redundant]), kept: new Set([...[...s.kept].filter(id => !redundant.has(id)), ...masters]), archived: new Set([...s.archived].filter(id => !redundant.has(id))) });
   }
 
@@ -117,11 +118,11 @@ export function mountWorkbench(root: HTMLElement): void {
     rail.replaceChildren(el('h1', '', 'CODEX'), el('p', 'eyebrow', 'The Index'));
     for (const [v, label] of FOLIOS) {
       const b = el('button', `folio${v === view ? ' active' : ''}`);
-      b.append(el('span', '', `${GLYPH[v]}  ${label}`), el('span', 'mono dim', String(buildCells(records, v).length)));
+      b.append(iconLabel(FOLIO_ICON[v], label), el('span', 'mono dim', String(buildCells(records, v).length)));
       b.onclick = () => store.set({ view: v, selected: undefined });
       rail.appendChild(b);
     }
-    if (view === 'exact' || view === 'similar') { const bulk = el('button', 'btn', 'Stage all redundant copies'); bulk.onclick = () => stageRedundant(); rail.appendChild(bulk); }
+    if (view === 'exact' || view === 'similar') { const bulk = el('button', 'btn', 'Mark all extra copies for removal'); bulk.onclick = () => stageRedundant(); rail.appendChild(bulk); }
     if (view === 'similar') {
       const lab = el('label', 'dim mono', `Hamming ≤ ${store.state.threshold}`), sl = el('input');
       sl.type = 'range'; sl.min = '0'; sl.max = '12'; sl.value = String(store.state.threshold);
@@ -143,10 +144,13 @@ export function mountWorkbench(root: HTMLElement): void {
     const total = records.reduce((s, r) => s + r.size, 0), stagedBytes = records.filter(r => staged.has(r.id)).reduce((s, r) => s + r.size, 0);
     const gauge = el('div', 'gauge'), fill = el('div', 'fill');
     fill.style.width = `${total ? (stagedBytes / total) * 100 : 0}%`; gauge.appendChild(fill);
-    rail.append(el('h3', '', 'Disk Space Reclaim'), gauge, el('p', 'mono dim', `${fmtBytes(stagedBytes)} across ${staged.size.toLocaleString()} files staged`));
-    const deck = el('button', 'btn', 'Review Deck (T)'), vault = el('button', 'btn danger', `Quarantine (${staged.size + store.state.archived.size})`);
+    rail.append((() => { const h = el('h3', 'withicon'); h.append(icon('local-disk', 24), 'Space you can free'); return h; })(), gauge, el('p', 'mono dim', `${fmtBytes(stagedBytes)} across ${staged.size.toLocaleString()} files marked for removal`));
+    const marked = staged.size + store.state.archived.size, deck = el('button', 'btn'), vault = el('button', 'btn danger');
+    deck.append(iconLabel('desktop', 'Quick Review (T)'));
+    vault.append(iconLabel(marked ? 'recycle-bin-full' : 'recycle-bin', `Clean up (${marked})`, 24));
     deck.onclick = openTriage; vault.onclick = openQuarantine;
-    const purge = el('button', 'btn', 'Purge local cache');
+    const purge = el('button', 'btn');
+    purge.append(iconLabel('recycle-bin', 'Purge local cache', 18));
     purge.onclick = async () => { await purgeLocalData(); toast('Cache purged. Thumbnails regenerate on demand.'); };
     rail.append(el('div', 'actions col'), deck, vault, purge);
   }

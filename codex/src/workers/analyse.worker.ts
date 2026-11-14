@@ -1,5 +1,6 @@
 import { hashFile } from '../core/hashing/sha256';
 import { dHash, laplacianVariance, lumaStats, pHash, toGray } from '../core/hashing/perceptual';
+import { MAX_PIXELS, sniffDimensions } from '../core/meta/dims';
 import type { AnalyseRequest, AnalyseResult } from './protocol';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
@@ -19,6 +20,8 @@ ctx.onmessage = async (e: MessageEvent<AnalyseRequest>): Promise<void> => {
     out.sha256 = await hashFile(file);
     if (decodeImage) {
       try {
+        const dim = await sniffDimensions(file);
+        if (dim && dim.w * dim.h > MAX_PIXELS) throw new Error('image exceeds pixel ceiling');
         const bmp = await createImageBitmap(file);
         out.width = bmp.width; out.height = bmp.height;
         out.dHash = dHash(grayAt(bmp, 9, 8));

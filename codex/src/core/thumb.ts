@@ -22,6 +22,9 @@ async function make(file: File): Promise<Blob | null> {
   } catch { return null; }
 }
 
+/** Revokes every blob: URL handed out so far (call on purge/unmount). */
+export function revokeThumbs(): void { urls.forEach(u => URL.revokeObjectURL(u)); urls.clear(); }
+
 /** 200px WebP thumbnail URL for an image, cached in IndexedDB. Null if undecodable. */
 export async function thumbUrl(rec: FileRecord, file: File): Promise<string | null> {
   const key = `${rec.path}|${rec.size}|${rec.modified}`;

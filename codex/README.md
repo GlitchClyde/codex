@@ -39,3 +39,16 @@ Direct deletion needs a Chromium-based browser (File System Access API). Others 
 
 ## Limitations
 Video codec, duration and bitrate come from a small built-in MP4/MOV `moov` parser; MKV/WebM report only what the browser exposes. HEIC/RAW decode depends on the browser. Clustering is O(n²), which is fine to roughly 20k images per view.
+
+## Security & privacy model
+CODEX assumes every filename, EXIF string and document excerpt is hostile.
+
+- **No network:** the production build ships a CSP with `connect-src 'none'`, `script-src 'self'`, no inline script, `object-src 'none'` and `form-action 'none'`, so file data cannot leave the page even if code were compromised. Caveat: Google Fonts CSS/fonts are still allowed (they reveal a visitor's IP to Google); self-host the fonts to remove that.
+- **XSS:** all untrusted text is rendered with `textContent`, never `innerHTML`, and display text has bidi overrides and control characters removed (names that contained them are flagged ⚠ in the Quarantine manifest).
+- **Generated scripts:** paths are single-quoted literals (`'\''` for POSIX, doubled quotes including Unicode smart quotes for PowerShell). The PowerShell script uses .NET file APIs, so `[ ]`, `-` and wildcards are inert, and is written with a BOM for Windows PowerShell 5.1. Names with control characters are skipped and listed as comments. Tested by executing the generated `sh` against names like `$(touch PWNED).jpg`.
+- **Safe deletion:** unsafe paths (`..`, empty segments), `_CODEX_TRASH`, `_Archive`, `.git`, `node_modules` and dot-directories are refused; files changed since the scan are skipped; copies are SHA-256-verified against the source and the source re-checked before removal; existing trash entries are never overwritten.
+- **Local data:** a *Memory-only session* toggle writes no cache; *Purge local cache* deletes the IndexedDB database and revokes blob URLs. Directory handles are never persisted. EXIF GPS and serial numbers are never read or stored (only make, model and capture date), and *Export without EXIF* downloads a metadata-free JPEG copy. Audit logs can be path-anonymized, and CSV cells are protected against spreadsheet formula injection.
+- **Parsers:** MP4 box walking and `stsd` scanning have hard iteration caps; images are sniffed and refused above 150 megapixels before decoding.
+- **Supply chain:** `package-lock.json` is committed and CI uses `npm ci --ignore-scripts`.
+
+Not possible from a static page: HTTP headers (e.g. `Permissions-Policy`, `frame-ancestors`) can't be set via `<meta>` on GitHub Pages, so they are omitted rather than faked. The File System Access API does not expose symlinks, so they cannot be detected.

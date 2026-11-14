@@ -5,6 +5,9 @@ import { el, fmtBytes } from './dom';
 import { VirtualGrid } from './components/virtualGrid';
 import { THRESHOLDS, refine } from '../core/classify';
 import { toast } from './toast';
+import { purgeLocalData } from '../core/privacy';
+import { stripJpegMetadata } from '../core/meta/strip';
+import { download } from './dom';
 import { openLoupe } from './loupe';
 import { openTriage } from './triage';
 import { openQuarantine } from './quarantine';
@@ -82,6 +85,12 @@ export function mountWorkbench(root: HTMLElement): void {
       if (master) { const cmp = el('button', 'btn', 'Compare (D)'); cmp.onclick = () => openLoupe(master.rec, r); row.appendChild(cmp); }
     }
     if (cell?.group !== undefined) { const gb = el('button', 'btn', 'Stage redundant'); gb.onclick = () => stageRedundant(cell.group); row.appendChild(gb); }
+    const file = store.files.get(r.id);
+    if (file && /\.jpe?g$/i.test(r.name)) {
+      const clean = el('button', 'btn', 'Export without EXIF');
+      clean.onclick = async () => { download(`${r.name.replace(/\.[^.]+$/, '')}.clean.jpg`, await stripJpegMetadata(file), 'image/jpeg'); toast('Metadata-free copy downloaded'); };
+      row.appendChild(clean);
+    }
     ledger.appendChild(row);
   }
 
@@ -137,7 +146,9 @@ export function mountWorkbench(root: HTMLElement): void {
     rail.append(el('h3', '', 'Disk Space Reclaim'), gauge, el('p', 'mono dim', `${fmtBytes(stagedBytes)} across ${staged.size.toLocaleString()} files staged`));
     const deck = el('button', 'btn', 'Review Deck (T)'), vault = el('button', 'btn danger', `Quarantine (${staged.size + store.state.archived.size})`);
     deck.onclick = openTriage; vault.onclick = openQuarantine;
-    rail.append(el('div', 'actions col'), deck, vault);
+    const purge = el('button', 'btn', 'Purge local cache');
+    purge.onclick = async () => { await purgeLocalData(); toast('Cache purged. Thumbnails regenerate on demand.'); };
+    rail.append(el('div', 'actions col'), deck, vault, purge);
   }
 
   let lastCells: Cell[] | undefined;

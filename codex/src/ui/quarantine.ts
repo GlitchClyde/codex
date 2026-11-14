@@ -1,4 +1,5 @@
-import { auditCsv, cleanupScript, executePlan, type PlanItem } from '../core/fs/execute';
+import { anonymizeLog, auditCsv, cleanupScript, executePlan, type PlanItem } from '../core/fs/execute';
+import { hasHidden } from '../core/fs/guards';
 import { store } from '../core/store';
 import { download, el, fmtBytes, overlay } from './dom';
 
@@ -21,7 +22,7 @@ export function openQuarantine(): void {
   box.appendChild(dl);
 
   const list = el('div', 'manifest mono');
-  for (const r of [...staging, ...moving]) list.appendChild(el('div', moving.includes(r) ? 'arch' : '', `${moving.includes(r) ? '→ _Archive  ' : ''}${r.path}`));
+  for (const r of [...staging, ...moving]) list.appendChild(el('div', moving.includes(r) ? 'arch' : '', `${moving.includes(r) ? '→ _Archive  ' : ''}${hasHidden(r.path) ? '⚠ hidden characters  ' : ''}${r.path}`));
   box.appendChild(list);
 
   const writable = store.writable && (!!store.root || store.demo);
@@ -31,7 +32,9 @@ export function openQuarantine(): void {
   mode.onchange = () => { confirm.hidden = mode.value !== 'purge'; };
   const opts = el('div', 'opts');
   const lab = el('label', '', ' Export audit log'); lab.prepend(wantLog);
-  opts.append(mode, lab, confirm); box.appendChild(opts);
+  const anon = el('input'); anon.type = 'checkbox';
+  const lab2 = el('label', '', ' Anonymize paths in log'); lab2.prepend(anon);
+  opts.append(mode, lab, lab2, confirm); box.appendChild(opts);
 
   const plan = (): PlanItem[] => [...staging.map((rec): PlanItem => ({ rec, action: mode.value === 'purge' ? 'purge' : 'trash' })), ...moving.map((rec): PlanItem => ({ rec, action: 'archive' }))];
   const status = el('p', 'dim mono'), row = el('div', 'actions');
@@ -54,7 +57,7 @@ export function openQuarantine(): void {
       const log = store.demo ? items.map(({ rec, action }) => ({ path: rec.path, action, size: rec.size, sha256: rec.sha256, time: new Date().toISOString(), ok: true })) : await executePlan(store.root!, items, n => { status.textContent = `Working… ${n.toLocaleString()} / ${items.length.toLocaleString()}`; });
       const done = new Set(log.filter(l => l.ok).map(l => l.path));
       const failed = log.length - done.size;
-      if (wantLog.checked) { download('codex-audit.json', JSON.stringify(log, null, 2), 'application/json'); download('codex-audit.csv', auditCsv(log), 'text/csv'); }
+      if (wantLog.checked) { const out = anon.checked ? await anonymizeLog(log) : log; download('codex-audit.json', JSON.stringify(out, null, 2), 'application/json'); download('codex-audit.csv', auditCsv(out), 'text/csv'); }
       store.set({ records: store.state.records.filter(r => !done.has(r.path)), staged: new Set(), archived: new Set(), selected: undefined });
       status.textContent = `Done: ${done.size.toLocaleString()} processed${failed ? `, ${failed} failed (see audit log)` : ''}.`;
       cancel.disabled = false; cancel.textContent = 'Close';

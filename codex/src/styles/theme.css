@@ -212,3 +212,7 @@ select:focus, input:focus { border-color: var(--brass); outline: none; }
 .toast { position: fixed; bottom: 60px; left: 50%; translate: -50% 0; z-index: 40; display: flex; gap: 18px; align-items: center; padding: 11px 18px; font-size: .85rem; background: var(--panel-hi); border: 1px solid var(--hairline); border-left: 3px solid var(--brass); border-radius: 3px; box-shadow: 0 16px 40px -10px #000; animation: pop .22s var(--ease); }
 .toast .link { background: none; border: 0; padding: 0; color: var(--brass); font: 600 .8rem var(--font-mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
 .toast .link:hover { text-decoration: underline; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--brass); font: inherit; cursor: pointer; text-decoration: underline dotted; }
+.linkbtn:hover { color: #e2bb84; }
+.note label { cursor: pointer; }
+.note input { accent-color: var(--brass); vertical-align: -2px; }

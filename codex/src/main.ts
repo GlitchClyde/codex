@@ -5,6 +5,9 @@ import { ingest } from './core/ingest';
 import { exactGroups, similarImageGroups } from './core/groups';
 import { WorkerPool } from './workers/pool';
 import { store } from './core/store';
+import { idb } from './core/fs/idb';
+import { purgeLocalData } from './core/privacy';
+import { toast } from './ui/toast';
 import { createDemoSource } from './core/demo';
 import { mountWorkbench } from './ui/workbench';
 
@@ -24,6 +27,7 @@ app.innerHTML = `
         <button class="btn" id="demo">Load Demo Dataset</button>
       </div>
       <p class="note">Everything stays in your browser. Nothing is uploaded; nothing is deleted without your say. Press <kbd>?</kbd> for shortcuts.</p>
+      <p class="note"><label><input type="checkbox" id="eph" /> Memory-only session (writes no cache)</label> · <button class="linkbtn" id="purge">Purge local cache</button></p>
       <input type="file" id="fallback" webkitdirectory hidden />
     </section>
   </main>
@@ -74,6 +78,9 @@ $('demo').addEventListener('click', async () => {
   store.demo = true;
   await onSource(await createDemoSource());
 });
+
+$<HTMLInputElement>('eph').addEventListener('change', e => idb.setEphemeral((e.target as HTMLInputElement).checked));
+$('purge').addEventListener('click', async () => { await purgeLocalData(); toast('Local cache purged'); });
 
 const hud = $('hud');
 hud.addEventListener('click', () => hud.classList.remove('open'));

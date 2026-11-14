@@ -1,8 +1,10 @@
 /** Tiny typed element factory; text goes through textContent so filenames can't inject HTML. */
+import { clean } from '../core/fs/guards';
+
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = clean(text);
   return e;
 }
 
@@ -23,7 +25,7 @@ export function overlay(onClose?: () => void): { box: HTMLElement; close: () => 
   return { box, close };
 }
 
-export function download(name: string, text: string, mime: string): void {
-  const a = el('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; a.click();
+export function download(name: string, data: BlobPart, mime: string): void {
+  const a = el('a'); a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

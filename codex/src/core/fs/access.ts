@@ -1,3 +1,4 @@
+import { isExcludedDir } from './guards';
 import type { ArchiveSource, FileRecord, Folio } from '../types';
 
 const EXT: Record<string, Folio> = {
@@ -20,7 +21,7 @@ async function* walk(dir: FileSystemDirectoryHandle, prefix: string): AsyncGener
   for await (const entry of dir.values()) {
     const path = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.kind === 'directory') {
-      if (entry.name === '_CODEX_TRASH') continue;
+      if (isExcludedDir(entry.name)) continue;
       yield* walk(entry as FileSystemDirectoryHandle, path);
     } else {
       const file = await (entry as FileSystemFileHandle).getFile();

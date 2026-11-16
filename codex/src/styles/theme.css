@@ -27,7 +27,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; letter-spacing: .
   box-shadow: inset 0 0 0 6px var(--panel), inset 0 0 0 7px var(--hairline), 0 24px 60px #0008;
 }
 .ledger-card h1 { font-size: 3.2rem; color: var(--brass); letter-spacing: .18em; }
-.ledger-card .sub { color: var(--ink-dim); margin: 8px 0 32px; font-family: var(--font-serif); font-size: 1.2rem; font-style: italic; }
+.ledger-card .sub { color: var(--ink-dim); margin: 8px 0 32px; font-family: var(--font-serif); font-size: 1.2rem; font-style: normal; }
 .btn {
   font: 500 .95rem var(--font-sans); color: var(--ink); background: transparent; cursor: pointer;
   border: 1px solid var(--hairline); border-radius: 3px; padding: 11px 22px;
@@ -157,11 +157,11 @@ body::before {
 .bench { grid-template-columns: 250px minmax(0, 1fr) 330px; }
 .center { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding: 22px 28px 14px; border-bottom: 1px solid var(--hairline); background: linear-gradient(180deg, #1c1915cc, transparent); }
-.head h2 { font-size: 2.1rem; font-style: italic; font-weight: 500; line-height: 1.1; }
+.head h2 { font-size: 2.1rem; font-style: normal; font-weight: 500; line-height: 1.1; }
 .head p { margin: 4px 0 0; }
 .head .count { color: var(--brass); font-size: .8rem; letter-spacing: .08em; white-space: nowrap; }
 .stage { flex: 1; min-height: 0; padding: 16px; }
-.empty { position: absolute; inset: 90px 0 44px; display: grid; place-content: center; text-align: center; color: var(--ink-dim); font: italic 500 1.5rem var(--font-serif); pointer-events: none; }
+.empty { position: absolute; inset: 90px 0 44px; display: grid; place-content: center; text-align: center; color: var(--ink-dim); font: 500 1.4rem var(--font-sans); pointer-events: none; }
 .hints { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; padding: 9px 12px; border-top: 1px solid var(--hairline); background: var(--panel); font-size: .72rem; color: var(--ink-dim); }
 
 /* Specimen cards */
@@ -183,7 +183,7 @@ body::before {
 
 /* Ledger */
 .ledger { background: linear-gradient(180deg, var(--panel), #17140f); }
-.ledger h2 { font-size: 1.7rem; font-style: italic; font-weight: 500; margin-bottom: 6px; }
+.ledger h2 { font-size: 1.7rem; font-style: normal; font-weight: 500; margin-bottom: 6px; }
 .ledger dl { gap: 0 14px; }
 .ledger dt, .ledger dd { padding: 7px 0; border-bottom: 1px dotted #383127; }
 .ledger dt { font: 500 .62rem var(--font-mono); letter-spacing: .14em; text-transform: uppercase; padding-top: 9px; }
@@ -194,10 +194,10 @@ body::before {
 /* Overlays */
 .overlay { backdrop-filter: blur(7px) saturate(.8); animation: fade .2s var(--ease); }
 .sheet { border-top: 2px solid var(--brass); animation: pop .26s var(--ease); background: linear-gradient(180deg, var(--panel-hi), var(--panel)); }
-.sheet h2 { font-size: 1.9rem; font-style: italic; font-weight: 500; }
+.sheet h2 { font-size: 1.9rem; font-style: normal; font-weight: 500; }
 .hud { backdrop-filter: blur(7px); }
 .hud .card { border-top: 2px solid var(--brass); animation: pop .22s var(--ease); }
-.hud h2 { font-style: italic; font-weight: 500; font-size: 1.7rem; }
+.hud h2 { font-style: normal; font-weight: 500; font-size: 1.7rem; }
 .hud dl { align-items: center; }
 .deckimg { border-radius: 3px; box-shadow: inset 0 0 50px #000a; }
 .pane { border-radius: 3px; }
@@ -231,3 +231,51 @@ select:focus, input:focus { border-color: var(--brass); outline: none; }
 .note .ico { vertical-align: -5px; margin-right: 4px; }
 .steps { list-style: none; padding: 0; } .steps li { display: flex; gap: 16px; align-items: flex-start; }
 .folio .lab { flex: 1; } .rail .btn .lab { justify-content: center; }
+
+/* =====================================================================
+   HALL LAYER — Inter everywhere, candlelit hall background, gilded frame
+   ===================================================================== */
+:root {
+  --font-serif: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+body { font-feature-settings: 'cv11', 'ss01'; letter-spacing: -.003em; }
+h1, h2, h3 { letter-spacing: -.012em; font-weight: 600; }
+.ledger-card h1 { font-weight: 300; letter-spacing: .34em; font-size: 3.2rem; text-indent: .34em; }
+.rail h1 { font-weight: 400; letter-spacing: .3em; font-size: 1.45rem; }
+.ledger-card .sub { font-size: 1rem; font-weight: 400; letter-spacing: .01em; }
+.head h2 { font-size: 1.8rem; font-weight: 600; letter-spacing: -.02em; }
+.ledger h2, .sheet h2, .hud h2 { font-weight: 600; letter-spacing: -.015em; }
+.steps strong { font-size: 1rem; font-weight: 600; }
+
+/* The hall: photo, darkened and softened so text stays readable */
+body::after {
+  content: ''; position: fixed; inset: -24px; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 35%, #0000 0%, #090705cc 88%),
+    linear-gradient(180deg, #12100eaa, #12100ee6),
+    url('../assets/hall.jpg') center / cover no-repeat;
+  filter: blur(2.5px) saturate(.9);
+}
+/* sunbeams drifting across the landing, like the light on the parquet */
+.landing { position: relative; overflow: hidden; }
+.landing::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: repeating-linear-gradient(105deg, transparent 0 150px, #f0c77a12 150px 230px, transparent 230px 360px);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 35%, transparent); mask-image: linear-gradient(180deg, transparent, #000 35%, transparent);
+  animation: drift 70s linear infinite;
+}
+@keyframes drift { to { background-position: 360px 0; } }
+
+/* Gilded card */
+.ledger-card { z-index: 1; background: linear-gradient(180deg, #26221cf0, #1b1814f2); backdrop-filter: blur(8px); border-color: #6b5a3f; box-shadow: inset 0 0 0 6px #1c1915, inset 0 0 0 7px #6b5a3f, 0 30px 80px #000c, 0 0 90px -20px #c59b5f40; }
+.ledger-card::after { content: '❦'; position: absolute; bottom: 22px; left: 50%; translate: -50% 0; color: var(--brass); opacity: .45; font-size: 1.1rem; }
+.ledger-card h1 { color: var(--brass); text-shadow: 0 0 40px #c59b5f66, 0 1px 0 #000; }
+
+/* Workbench panels let a little of the hall show through */
+.rail, .ledger { background: linear-gradient(180deg, #1c1915eb, #13100dee); backdrop-filter: blur(14px); }
+.head { background: linear-gradient(180deg, #14110dcc, #14110d44); backdrop-filter: blur(6px); }
+.hints { background: #14110de6; backdrop-filter: blur(8px); }
+.stage { background-image: none; }
+.sheet { background: linear-gradient(180deg, #26221cf5, #1b1814f7); }

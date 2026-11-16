@@ -2,11 +2,11 @@ import { defineConfig, type Plugin } from 'vite';
 
 /**
  * Production CSP: no network at all (connect-src 'none'), no inline script, no plugins/frames/forms.
- * Only Google Fonts CSS/fonts may load (see README). Injected at build time because the dev server
+ * Fonts are bundled, so nothing third-party loads. Injected at build time because the dev server
  * needs a websocket and inline HMR code.
  */
 const CSP = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self' https://fonts.googleapis.com", 'font-src https://fonts.gstatic.com',
+  "default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self' data:",
   "img-src 'self' blob: data:", "media-src blob:", "worker-src 'self' blob:", "connect-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 

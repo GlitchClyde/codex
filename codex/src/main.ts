@@ -1,3 +1,5 @@
+import '@fontsource-variable/inter/index.css';
+import '@fontsource/jetbrains-mono/400.css';
 import './styles/theme.css';
 import { openDirectory, openFromInput, supportsDirectoryPicker } from './core/fs/access';
 import type { ArchiveSource } from './core/types';

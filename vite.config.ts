@@ -16,4 +16,11 @@ const csp = (): Plugin => ({
 });
 
 // Relative base so the build works on GitHub Pages under any repo name.
-export default defineConfig({ base: './', worker: { format: 'es' }, plugins: [csp()] });
+export default defineConfig({
+  base: './',
+  worker: { format: 'es' },
+  // Vite's modulepreload polyfill calls fetch(), which connect-src 'none' blocks.
+  // Every browser that supports module workers already supports modulepreload natively.
+  build: { modulePreload: { polyfill: false } },
+  plugins: [csp()],
+});

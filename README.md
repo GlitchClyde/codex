@@ -1,84 +1,65 @@
-<div align="center">
-
 # CODEX
+**A local-first archival triage desk.** Audit, deduplicate and categorize large photo, video and document collections entirely in the browser. Nothing is uploaded, and nothing is deleted without explicit human confirmation.
 
-**Audit, deduplicate and triage your digital archive. Privately, on your own device.**
+> Dark Academia interface · strict TypeScript · Vite · **zero runtime dependencies**
 
-[Live Demo](https://glitchclyde.github.io/[repo-name]/) · [Report a Bug](../../issues) · [Roadmap](../../projects)
+**Live demo:** run it from GitHub Pages and press *Load Demo Dataset*. A synthetic archive is generated in memory and flows through the real pipeline, so no disk access is needed.
 
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-build-646CFF?logo=vite&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-C59B5F)
+## What it does
+- **Exact duplicates:** SHA-256 via Web Crypto, with an incremental implementation for files over 64 MB.
+- **Near-duplicates:** dHash and DCT pHash on downscaled grayscale, single-linkage clustering with an adjustable Hamming threshold. Videos compare three keyframes plus duration.
+- **Documents:** plain-text excerpts, approximate PDF page counts, and near-duplicate detection by normalized filename stem plus size.
+- **Clutter detection:** live blur-sensitivity slider; Laplacian-variance blur, pocket-shot luminance, WhatsApp/Messenger forwards, temp artifacts.
+- **Master Copy recommendation:** highest resolution, then largest file, then richest EXIF, then earliest capture time. One click stages the rest of a cluster, and every mark is undoable.
+- **Human-in-the-loop:** side-by-side loupe with synced zoom/pan and a metadata diff, a keyboard-driven review deck, and a Quarantine with a full manifest and confirmation.
+- **Safe execution:** soft delete mirrors paths into `_CODEX_TRASH`, verifies byte size, and only then removes the original. Permanent purge needs a typed confirmation. JSON/CSV audit logs are exportable. Browsers without write access get reviewable `.ps1`/`.sh` scripts.
 
-</div>
-
-![CODEX workbench](docs/screenshot-workbench.png)
-
-## Why CODEX?
-
-Years of photos, videos and documents pile up with copies, near-copies and
-clutter. Most cleanup tools upload your files to a server. CODEX does not:
-it runs entirely in your browser, so your files never leave your machine.
-
-## Features
-
-- **Exact duplicate detection** using SHA-256 hashing
-- **Near-duplicate detection** for resized or re-saved images using perceptual hashes (dHash/pHash) with adjustable similarity thresholds
-- **Blur and clutter detection** to surface low-quality shots
-- **Best-copy suggestion** that recommends which duplicate to keep
-- **Side-by-side comparison** view for close calls
-- **Keyboard-driven review deck** for fast decisions
-- **Safe by default**: nothing is permanently deleted; removed files go to a `_CODEX_TRASH` folder, and you can export a log of every decision
-- **Handles large libraries**: virtualized grid built for 50,000+ files
-
-## How it works
-
-1. **Pick a folder.** CODEX scans it locally (File System Access API, with a fallback for browsers without it).
-2. **Analyze.** A pool of Web Workers hashes files in parallel, and results are cached in IndexedDB so re-scans are fast.
-3. **Review.** Go through duplicate groups and keep, remove or skip each one.
-4. **Apply.** Confirm your choices; flagged files move to the safety folder.
-
-## Tech stack
-
-| Area | Choice |
-|---|---|
-| Language | TypeScript (strict mode, no `any`) |
-| Build | Vite |
-| UI | Vanilla TS and CSS, no framework |
-| Concurrency | Web Worker pool |
-| Storage | IndexedDB |
-| File access | File System Access API with `webkitdirectory` fallback |
-
-## Design decisions
-
-- **Why no framework?** To keep the bundle small and to show the underlying browser APIs directly.
-- **Why local-first?** Personal archives are private. Zero uploads means zero trust required.
-- **Why soft delete?** Deleting the wrong family photo is not undoable, so removal is always reversible.
-
-## Run it locally
-
-```bash
-git clone https://github.com/GlitchClyde/[repo-name].git
-cd [repo-name]
-npm install
-npm run dev
+## Architecture
 ```
+src/
+  core/fs/        File System Access walker, IndexedDB wrapper, plan executor
+  core/hashing/   sha256, dHash/pHash/blur, Hamming clustering
+  core/meta/      dependency-free JPEG EXIF reader
+  core/media/     video keyframe fingerprinting
+  workers/        analysis worker + pool (hardwareConcurrency - 1)
+  ui/             workbench, virtual grid, loupe, triage deck, quarantine
+```
+Heavy work runs in a Web Worker pool. Hashes and thumbnails are cached in IndexedDB keyed by path, size and mtime, so reopening a folder resumes instantly. The grid is virtualized.
 
-Open the local URL Vite prints. Chromium-based browsers give the best experience.
+## Keyboard
+`J`/`K` or arrows move · `X` stage · `S` keep · `M` archive (deck) · `Z` undo · `D` compare · `T` review deck · `?` cheat-sheet
 
-## Demo Mode
+## Run
+```
+npm install
+npm run dev      # development
+npm run build    # type-check + production build
+```
+Direct deletion needs a Chromium-based browser (File System Access API). Others use the read-only fallback.
 
-The live demo uses built-in sample data, so you can try the full workflow without
-selecting any of your own files.
+## Limitations
+Video codec, duration and bitrate come from a small built-in MP4/MOV `moov` parser; MKV/WebM report only what the browser exposes. HEIC/RAW decode depends on the browser. Clustering is O(n²), which is fine to roughly 20k images per view.
 
-## Roadmap
+## Security & privacy model
+CODEX assumes every filename, EXIF string and document excerpt is hostile.
 
-See the [project board](../../projects) for what's planned and in progress.
+- **No network:** the production build ships a CSP with `connect-src 'none'`, `script-src 'self'`, no inline script, `object-src 'none'` and `form-action 'none'`, so file data cannot leave the page even if code were compromised. Fonts (Inter, JetBrains Mono) are bundled at build time, so no third-party request is ever made.
+- **XSS:** all untrusted text is rendered with `textContent`, never `innerHTML`, and display text has bidi overrides and control characters removed (names that contained them are flagged ⚠ in the Quarantine manifest).
+- **Generated scripts:** paths are single-quoted literals (`'\''` for POSIX, doubled quotes including Unicode smart quotes for PowerShell). The PowerShell script uses .NET file APIs, so `[ ]`, `-` and wildcards are inert, and is written with a BOM for Windows PowerShell 5.1. Names with control characters are skipped and listed as comments. Tested by executing the generated `sh` against names like `$(touch PWNED).jpg`.
+- **Safe deletion:** unsafe paths (`..`, empty segments), `_CODEX_TRASH`, `_Archive`, `.git`, `node_modules` and dot-directories are refused; files changed since the scan are skipped; copies are SHA-256-verified against the source and the source re-checked before removal; existing trash entries are never overwritten.
+- **Local data:** a *Memory-only session* toggle writes no cache; *Purge local cache* deletes the IndexedDB database and revokes blob URLs. Directory handles are never persisted. EXIF GPS and serial numbers are never read or stored (only make, model and capture date), and *Export without EXIF* downloads a metadata-free JPEG copy. Audit logs can be path-anonymized, and CSV cells are protected against spreadsheet formula injection.
+- **Parsers:** MP4 box walking and `stsd` scanning have hard iteration caps; images are sniffed and refused above 150 megapixels before decoding.
+- **Supply chain:** `package-lock.json` is committed and CI uses `npm ci --ignore-scripts`.
 
-## What I learned
+Not possible from a static page: HTTP headers (e.g. `Permissions-Policy`, `frame-ancestors`) can't be set via `<meta>` on GitHub Pages, so they are omitted rather than faked. The File System Access API does not expose symlinks, so they cannot be detected.
 
-- [Add 2-3 real lessons, e.g. hashing large files in chunks inside workers, or virtualizing a 50k-item grid.]
+## Using CODEX in four steps
+1. **Open a folder:** nothing is uploaded.
+2. **Look at the groups:** exact duplicates, similar clusters, low-relevance review. The gold BEST badge is the suggested keeper.
+3. **Mark files:** `X` marks a file for removal, `S` keeps it, `Z` undoes. Marking deletes nothing.
+4. **Clean up:** marked files move into `_CODEX_TRASH` inside your archive (restorable). "Delete forever" is the only permanent option and requires typing DELETE.
 
-## License
+Firefox, Zen and Safari lack the folder-editing API, so there CODEX scans read-only and Clean up produces a script. Use Chrome or Edge for one-click cleanup.
 
-MIT © Clyde Justine Nate
+## Recycle Bin
+Browsers cannot send files to the OS Recycle Bin. "Send to the Recycle Bin" in Clean Up therefore downloads a short script: a `.ps1` for Windows (uses `Microsoft.VisualBasic.FileIO` with `SendToRecycleBin`) and a `.sh` for macOS/Linux (Finder, `gio trash` or `trash-put`). In Chrome/Edge the direct "Delete forever" option bypasses the Recycle Bin by design.

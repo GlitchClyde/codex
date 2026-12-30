@@ -9,6 +9,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+#app { min-height: 100%; min-height: 100dvh; }
 body {
   background: var(--canvas); color: var(--ink); font: 400 15px/1.5 var(--font-sans);
   background-image: radial-gradient(ellipse at 50% 0%, #1d1913 0%, transparent 60%);
@@ -19,7 +20,7 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; letter-spacing: .
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--brass); }
-.landing { min-height: 100%; display: grid; place-items: center; padding: 24px; }
+.landing { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
 .ledger-card {
   width: min(560px, 100%); padding: 48px 44px; text-align: center;
   background: linear-gradient(180deg, var(--panel-hi), var(--panel));

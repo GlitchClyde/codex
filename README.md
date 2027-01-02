@@ -3,7 +3,7 @@
 
 > Dark Academia interface · strict TypeScript · Vite · **zero runtime dependencies**
 
-**Live demo:** run it from GitHub Pages and press *Load Demo Dataset*. A synthetic archive is generated in memory and flows through the real pipeline, so no disk access is needed.
+**Live demo:** [run it from GitHub Pages and press *Load Demo Dataset*. A synthetic archive is generated in memory and flows through the real pipeline, so no disk access is needed.](https://glitchclyde.github.io/codex/)
 
 ## What it does
 - **Exact duplicates:** SHA-256 via Web Crypto, with an incremental implementation for files over 64 MB.
